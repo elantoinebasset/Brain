@@ -783,7 +783,7 @@ namespace BrainVR.EditorTools
         }
 
         // Poignées pour déplacer les panneaux en VR
-        const string HandleName = "Poignee";
+        internal const string HandleName = "Poignee";
 
         static void AddGrabHandlesToAllPanels()
         {
@@ -801,10 +801,11 @@ namespace BrainVR.EditorTools
             Debug.Log($"[Cerveau VR] Poignées ajoutées sur {n} panneau(x). Pense à sauvegarder la scène (Ctrl+S).");
         }
 
-        static void AddGrabHandle(GameObject panel)
+        /// <summary>Ajoute (ou remplace) la poignée sous un panneau World Space. Utilisé aussi par l'Intro (MondeBlanc).</summary>
+        internal static PanelGrabHandle AddGrabHandle(GameObject panel)
         {
             var rt = panel.transform as RectTransform;
-            if (rt == null) return;
+            if (rt == null) return null;
             var old = panel.transform.Find(HandleName);
             if (old) Undo.DestroyObjectImmediate(old.gameObject);
 
@@ -825,6 +826,7 @@ namespace BrainVR.EditorTools
             grab.panel = panel.transform;
             grab.visual = img;
             img.color = grab.normalColor;
+            return grab;
         }
 
         // Panneau "Réinitialiser le cerveau" (manette droite)

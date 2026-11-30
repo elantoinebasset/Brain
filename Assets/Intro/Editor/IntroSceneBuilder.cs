@@ -27,6 +27,7 @@ namespace BrainVR.Intro.EditorTools
         internal const string HubScenePath = IntroDir + "/Scenes/MondeBlanc.unity";
         internal const string XrOriginPrefab = "Assets/VRTemplateAssets/Prefabs/Setup/Complete XR Origin Set Up Hands Variant.prefab";
         internal const string HandsPermissionsPrefab = "Assets/VRTemplateAssets/Prefabs/Setup/Hands Permissions Manager.prefab";
+        internal const string ButtonSpritePathShared = IntroDir + "/Sprites/Bouton_entrer.png";
         internal const string FadeMaterialPath = "Assets/Brain/Materials/Flash_alerte.mat";
         const string DustMaterialPath = "Assets/Brain/Materials/Poussiere_neuronale.mat";
 
@@ -36,7 +37,7 @@ namespace BrainVR.Intro.EditorTools
             "Dans cette expérience en réalité virtuelle, vous allez découvrir comment le THC agit sur le corps humain " +
             "et perturbe son fonctionnement. Vous arriverez dans un espace blanc avec trois tableaux : " +
             "le <b>cœur</b>, le <b>cerveau</b> et les <b>yeux</b>. " +
-            "Visez un tableau avec la manette et appuyez sur la <b>gâchette</b> pour l'explorer.";
+            "Un court tutoriel vous apprendra les commandes avant de choisir votre destination.";
 
         // Cadre des panneaux : même construction que les panneaux de texte d'Antoine (BrainGeneratorWindow)
         static readonly Color FrameCyan = new Color(0f, 0.83f, 1f);
@@ -322,7 +323,7 @@ namespace BrainVR.Intro.EditorTools
         }
 
         /// <summary>Bouton du design (fond cyan + icône main, Assets/Intro/Sprites/Bouton_entrer.png) avec le texte à droite de l'icône.</summary>
-        static Button SpriteButton(string name, RectTransform parent, Vector2 pos, Sprite sprite, string label)
+        internal static Button SpriteButton(string name, RectTransform parent, Vector2 pos, Sprite sprite, string label)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             var rt = (RectTransform)go.transform;

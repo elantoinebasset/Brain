@@ -54,6 +54,7 @@ namespace BrainVR
             localOffset = attach.InverseTransformPoint(panel.position);
             if (headUp) { headUpWasEnabled = headUp.enabled; headUp.enabled = false; }
             if (callout) { calloutWasEnabled = callout.enabled; callout.enabled = false; }
+            BrainAudio.PlayAt(BrainSfx.PanelGrab, panel.position);
             Refresh();
         }
 
@@ -61,6 +62,7 @@ namespace BrainVR
         {
             if (args.interactorObject != grabber) return;
             grabber = null;
+            BrainAudio.PlayAt(BrainSfx.PanelRelease, panel.position);
             if (headUp)
             {
                 headUp.SetFromWorldPosition(panel.position);

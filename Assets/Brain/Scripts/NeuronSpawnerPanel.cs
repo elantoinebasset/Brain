@@ -43,6 +43,7 @@ namespace BrainVR
             Vector3 jitter = new Vector3(Random.Range(-0.08f, 0.08f), Random.Range(-0.04f, 0.04f), 0f);
             Vector3 pos = transform.position + transform.rotation * (spawnOffset + jitter);
             lastOrb = NeuronOrb.Create(env, this, pos, orbRadius, orbMaterial);
+            BrainAudio.PlayAt(BrainSfx.OrbSpawn, pos);
         }
 
         public void OnNeuronCreated()

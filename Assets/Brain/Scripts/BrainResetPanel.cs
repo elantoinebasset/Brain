@@ -55,6 +55,7 @@ namespace BrainVR
         {
             if (loading) return;
             loading = true;
+            BrainAudio.PlayPersistent(BrainSfx.Reset);
             SetLabel("…");
             Time.timeScale = 1f;
             var scene = gameObject.scene;

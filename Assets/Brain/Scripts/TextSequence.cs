@@ -168,6 +168,7 @@ namespace BrainVR
             Tokenize(Format(groups[i]));
             visibleWords = 0;
             Render();
+            if (!panelHidden) BrainAudio.Play(BrainSfx.TextPanel);
             onGroupStarted.Invoke(i);
             if (totalWords == 0)
             {

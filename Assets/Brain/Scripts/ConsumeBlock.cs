@@ -59,9 +59,11 @@ namespace BrainVR
         [ContextMenu("Cliquer (test)")]
         public void TryConsume()
         {
+            if (IntroLock.Locked) return;
             if (state == null || state.IsMaxed || state.Locked || Time.time - lastClick < cooldown) return;
             lastClick = Time.time;
             state.Consume();
+            BrainAudio.PlayAt(BrainSfx.Consume, transform.position);
             if (enableOnClick != null && enableOnClick.Length > 0)
             {
                 if (enableRoutine != null) StopCoroutine(enableRoutine);

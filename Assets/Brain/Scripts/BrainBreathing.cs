@@ -35,6 +35,7 @@ namespace BrainVR
         float[] baseIntensity = new float[0];
         Vector3 wallBase = Vector3.one;
         float phase, waveTimer;
+        int lastBeat = -1;
 
         void Start()
         {
@@ -65,6 +66,14 @@ namespace BrainVR
             float period = Mathf.Lerp(periodCalm, periodMaxDose, dose);
             phase += Time.deltaTime / Mathf.Max(0.2f, period) * Mathf.PI * 2f;
             float b = Mathf.Sin(phase) * 0.5f + 0.5f; // 0 → 1
+
+            // Battement sonore au sommet de chaque pulsation, plus fort avec la dose
+            int cycle = Mathf.FloorToInt((phase - Mathf.PI * 0.5f) / (Mathf.PI * 2f));
+            if (cycle != lastBeat)
+            {
+                lastBeat = cycle;
+                BrainAudio.Play(BrainSfx.Heartbeat, Mathf.Lerp(0.35f, 1f, dose));
+            }
 
             if (wall != null) wall.localScale = wallBase * (1f + wallAmplitude * b);
             for (int i = 0; i < lights.Length; i++)
@@ -99,6 +108,7 @@ namespace BrainVR
                 max = Mathf.Max(max, p);
             }
             if (order.Count == 0) yield break;
+            BrainAudio.Play(BrainSfx.Wave);
             order.Sort((a, c) => a.Key.CompareTo(c.Key));
             float span = Mathf.Max(0.01f, max - min);
             float t = 0f;

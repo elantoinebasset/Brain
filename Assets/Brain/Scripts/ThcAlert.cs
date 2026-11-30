@@ -129,6 +129,7 @@ namespace BrainVR
             currentDuration = duration > 0f ? duration : pictoDuration;
             var c = clip != null ? clip : alertSound;
             if (c != null && audioSource != null) audioSource.PlayOneShot(c);
+            else BrainAudio.Play(flash ? BrainSfx.AlertStrong : BrainSfx.Alert); // son généré par défaut
             lastAlert = Time.time;
             t = 0f;
         }

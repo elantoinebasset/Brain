@@ -41,7 +41,7 @@ namespace BrainVR.Coeur
         public HeartBeat beat;
         [Tooltip("Collider du cœur (les molécules se fixent à sa surface)")]
         public Collider heartCollider;
-        [Tooltip("Cavité intérieure : quand le joueur y est, les molécules se fixent sur ses récepteurs")]
+        [Tooltip("Récepteurs CB1 sur la paroi du cœur : les molécules s'y fixent en priorité")]
         public HeartInterior interior;
 
         [Header("Textes 49 mg (1re prise)")]
@@ -85,6 +85,9 @@ namespace BrainVR.Coeur
             if (beat == null) beat = FindFirstObjectByType<HeartBeat>();
             CannabisState.Consumed += OnConsumed;
             if (sequence != null) sequence.onSequenceFinished.AddListener(OnSequenceFinished);
+            // On peut entrer dans le cœur : le joueur traverse sa paroi (les rayons et les molécules la touchent toujours)
+            var player = FindFirstObjectByType<CharacterController>();
+            if (player != null && heartCollider != null) Physics.IgnoreCollision(player, heartCollider);
         }
 
         void OnDestroy()
@@ -222,14 +225,12 @@ namespace BrainVR.Coeur
             {
                 Vector3 from = cam ? cam.transform.position + cam.transform.forward * 0.8f + UnityEngine.Random.insideUnitSphere * 0.4f
                                    : heartCollider.bounds.center + Vector3.back * 6f;
-                if (HeartPortal.PlayerInside && interior != null)
-                {
-                    var receptor = interior.PickReceptor();
-                    if (receptor != null)
-                        StartCoroutine(Fly(from, receptor.transform.position, (interior.transform.position - receptor.transform.position).normalized, receptor));
-                }
+                // Même effet dedans et dehors : d'abord sur un récepteur CB1 libre, sinon ailleurs sur la paroi
+                var receptor = interior != null ? interior.PickFreeReceptor() : null;
+                if (receptor != null)
+                    StartCoroutine(Fly(from, receptor.transform.position, Vector3.zero, receptor));
                 else if (TrySurfacePoint(out var point, out var normal))
-                    StartCoroutine(Fly(from, point, normal));
+                    StartCoroutine(Fly(from, point, Vector3.zero));
                 if (i % 3 == 0) BrainAudio.Play(BrainSfx.MoleculeLaunch, 0.5f);
                 yield return new WaitForSeconds(interval);
             }
@@ -267,7 +268,7 @@ namespace BrainVR.Coeur
             trail.startWidth = moleculeSize * 0.6f;
             trail.endWidth = 0f;
 
-            Vector3 mid = (from + to) * 0.5f + Vector3.up * (receptor != null ? 0.6f : 1.5f) + UnityEngine.Random.insideUnitSphere * (receptor != null ? 0.4f : 1f);
+            Vector3 mid = (from + to) * 0.5f + Vector3.up * 1.2f + UnityEngine.Random.insideUnitSphere;
             float duration = Mathf.Max(0.5f, Vector3.Distance(from, to) / moleculeSpeed);
             for (float t = 0f; t < 1f; t += Time.deltaTime / duration)
             {
@@ -275,7 +276,7 @@ namespace BrainVR.Coeur
                 go.transform.position = Vector3.Lerp(Vector3.Lerp(from, mid, u), Vector3.Lerp(mid, to, u), u);
                 yield return null;
             }
-            // Fixée au cœur (ou sur un récepteur de la cavité) : elle bat avec lui
+            // Fixée sur la paroi (moitié dedans, moitié dehors : visible des deux côtés) ; elle bat avec le cœur
             go.transform.position = to + normal * moleculeSize * 0.3f;
             go.transform.SetParent(receptor != null ? receptor.transform : heartCollider.transform, true);
             if (receptor != null && interior != null) interior.Bind(receptor);

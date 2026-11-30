@@ -27,11 +27,14 @@ En bas à droite du champ de vision (suit le regard) : tracé ECG vert (ondes P,
 bip à chaque battement, alarmes TACHYCARDIE / ARYTHMIE / ASYSTOLIE.
 
 ## Entrer dans le cœur
-Un **portail lumineux** « Entrer dans le cœur » se trouve devant le cœur : on marche dedans → fondu →
-on est dans une **cavité du cœur** : la paroi bat, les **valves** s'ouvrent et se ferment, le **signal électrique**
-(jaune) part du nœud sinusal à chaque battement, le sang traverse la cavité, et les **récepteurs CB1** (verts)
-deviennent violets quand on consomme (le THC s'y fixe). Le panneau de textes, la jauge et le bloc « Consommer »
-suivent le joueur. Portail « Sortir du cœur » pour ressortir.
+Le cœur fait ~10 m et flotte, son centre à hauteur des yeux (sol invisible, on ne peut pas tomber).
+On **marche simplement dedans** : la paroi ne bloque pas le joueur, et une copie retournée du modèle
+(`Coeur (paroi interieure)`) montre le cœur de l'intérieur. Mêmes effets dedans et dehors :
+- la paroi se contracte à chaque battement, la **lumière intérieure flambe en rouge** et un **jet de sang**
+  traverse le cœur (de la pointe vers le haut) ;
+- les **récepteurs CB1** (verts) sont sur la paroi : les molécules de THC s'y fixent, ils deviennent violets ;
+- à l'arrêt cardiaque, plus de jet, la lumière baisse, le sang s'immobilise.
+Le panneau de textes, la jauge et le bloc « Consommer » suivent le joueur (HeadUpPanel d'Antoine).
 
 Le battement est **visible**, **audible** et **ressenti** (vibration des manettes). Pas de saut (comme dans le cerveau).
 
@@ -42,8 +45,7 @@ Le battement est **visible**, **audible** et **ressenti** (vibration des manette
 - `Scripts/HeartBeat.cs` — battement : rythme selon le THC, contraction, lumières, son, vibration
 - `Scripts/HeartScenario.cs` — scénario THC du cœur (textes 49 mg, séquence 490 mg, arrêt cardiaque, molécules, retour)
 - `Scripts/HeartMonitor.cs`, `Scripts/EcgGraph.cs` — moniteur cardiaque (ECG, bpm, bip, ligne plate)
-- `Scripts/HeartPortal.cs` — portails entrée / sortie de la cavité
-- `Scripts/HeartInterior.cs` — cavité : valves, signal électrique, récepteurs CB1
+- `Scripts/HeartInterior.cs` — dedans : flash rouge, jet de sang, récepteurs CB1 sur la paroi
 - `Editor/CoeurTexts.cs` — **tous les textes** (à modifier ici, puis recréer la scène)
 - `Editor/CoeurSceneBuilder.cs` — construit la scène
 - `Models/`, `Materials/` — modèle du cœur et matériaux · `CREDITS.md` — licence du modèle (CC BY-NC)

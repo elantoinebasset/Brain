@@ -33,15 +33,12 @@ namespace BrainVR.Coeur.EditorTools
         const string MatDir = Dir + "/Materials";
         const string DustMaterialPath = "Assets/Brain/Materials/Poussiere_neuronale.mat";
 
-        /// <summary>Hauteur du cœur dans la scène (m).</summary>
-        const float HeartHeight = 5f;
+        /// <summary>Hauteur du cœur dans la scène (m) : assez grand pour entrer dedans.</summary>
+        const float HeartHeight = 10f;
         /// <summary>Distance entre le joueur (au départ) et le centre du cœur (m).</summary>
-        const float HeartDistance = 7f;
-        /// <summary>Portail d'entrée, entre le joueur et le cœur (m, axe Z).</summary>
-        const float EntranceZ = 4.2f;
-        /// <summary>Position (au sol) de la cavité intérieure : loin, cachée par le brouillard.</summary>
-        static readonly Vector3 InteriorOrigin = new Vector3(0f, 0f, -90f);
-
+        const float HeartDistance = 10f;
+        /// <summary>Hauteur du centre du cœur : à hauteur des yeux, pour être au milieu quand on entre.</summary>
+        const float HeartCenterY = 1.6f;
         static readonly Color Crimson = new Color(0.84f, 0.04f, 0.24f);      // #D60A3D
         static readonly Color Purple = new Color(0.35f, 0.24f, 0.56f);       // #593C8F
         static readonly Color Background = new Color(0.07f, 0.01f, 0.02f);
@@ -111,13 +108,12 @@ namespace BrainVR.Coeur.EditorTools
             RenderSettings.fogDensity = 0.035f;
             RenderSettings.reflectionIntensity = 0.15f; // sinon le sol reflète le ciel par défaut (gris clair)
 
-            // Sol sombre (visible, avec collider : le XR Origin a de la gravité)
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            floor.name = "Sol";
-            floor.transform.localScale = new Vector3(6f, 1f, 6f);
-            floor.GetComponent<Renderer>().sharedMaterial = FloorMaterial();
+            // Sol invisible (collider seulement) : le cœur flotte dans l'espace rouge, on marche quand même en sécurité
+            var floor = new GameObject("Sol (invisible)").AddComponent<BoxCollider>();
+            floor.transform.position = new Vector3(0f, -0.05f, 0f);
+            floor.size = new Vector3(120f, 0.1f, 120f);
 
-            // --- Le cœur géant ---
+            // --- Le cœur géant : ~10 m, il flotte, son centre à hauteur des yeux ; on peut entrer dedans ---
             var heartRoot = new GameObject("Coeur");
             var heartModel = (GameObject)PrefabUtility.InstantiatePrefab(model, scene);
             heartModel.transform.SetParent(heartRoot.transform, false);
@@ -127,34 +123,41 @@ namespace BrainVR.Coeur.EditorTools
             var meshT = mr.transform;
             var col = meshT.gameObject.AddComponent<MeshCollider>();
             col.sharedMesh = meshT.GetComponent<MeshFilter>().sharedMesh;
-            // Mise à l'échelle et placement : 6 m de haut, posé au-dessus du sol, devant le joueur
             float h = mr.bounds.size.y;
             heartRoot.transform.localScale = Vector3.one * (HeartHeight / Mathf.Max(0.01f, h));
             var bnds = mr.bounds;
-            heartRoot.transform.position += new Vector3(-bnds.center.x, HeartHeight * 0.5f + 0.4f - bnds.center.y, HeartDistance - bnds.center.z);
+            heartRoot.transform.position += new Vector3(-bnds.center.x, HeartCenterY - bnds.center.y, HeartDistance - bnds.center.z);
 
-            // Lumières qui pulsent avec le cœur
+            // Paroi intérieure : le même modèle, retourné, pour voir le cœur de l'intérieur
+            var inner = new GameObject("Coeur (paroi interieure)", typeof(MeshFilter), typeof(MeshRenderer));
+            inner.transform.SetParent(meshT, false);
+            inner.GetComponent<MeshFilter>().sharedMesh = FlippedMesh(meshT.GetComponent<MeshFilter>().sharedMesh);
+            var innerMr = inner.GetComponent<MeshRenderer>();
+            innerMr.sharedMaterial = InnerMaterial(heartMat);
+            innerMr.shadowCastingMode = ShadowCastingMode.Off;
+
+            // Lumières qui pulsent avec le cœur (dehors)
             var center = mr.bounds.center;
             var lights = new List<Light>
             {
-                AddLight("Lumiere coeur gauche", center + new Vector3(-4f, 1.5f, -3f), Crimson, 18f, 14f),
-                AddLight("Lumiere coeur droite", center + new Vector3(4f, 0.5f, -3f), new Color(1f, 0.35f, 0.3f), 14f, 14f),
-                AddLight("Lumiere arriere", center + new Vector3(0f, 3f, 4f), Purple, 20f, 14f),
+                AddLight("Lumiere coeur gauche", center + new Vector3(-7f, 2.5f, -5f), Crimson, 30f, 22f),
+                AddLight("Lumiere coeur droite", center + new Vector3(7f, 1f, -5f), new Color(1f, 0.35f, 0.3f), 24f, 22f),
+                AddLight("Lumiere arriere", center + new Vector3(0f, 5f, 7f), Purple, 30f, 22f),
             };
 
             var beat = heartRoot.AddComponent<HeartBeat>();
             beat.heart = meshT;
             beat.heartRenderer = mr;
+            beat.innerRenderer = innerMr;
+            beat.pulseScale = 0.06f;
+            beat.lights = lights.ToArray();
 
             // --- Flux sanguin : globules rouges qui convergent vers le cœur ---
             var outsideBlood = CreateBloodFlow(center);
 
-            // --- Intérieur du cœur (cavité) : loin du cœur, on y entre par un portail lumineux ---
-            var interior = BuildInterior(beat, heartMat, out var innerLights, out var innerBlood, out var wall, out var innerArrival, out var exitPos);
-            lights.AddRange(innerLights);
-            beat.lights = lights.ToArray();
+            // --- Dedans : flash rouge et jet de sang à chaque battement, récepteurs CB1 sur la paroi ---
+            var interior = BuildInside(beat, col, meshT, center, out var innerBlood);
             beat.bloodFlows = new[] { outsideBlood, innerBlood };
-            beat.alsoPulse = new[] { wall };
 
             // --- Moniteur cardiaque (comme à l'hôpital), en bas à droite du champ de vision ---
             BuildMonitor(cam, beat);
@@ -191,18 +194,8 @@ namespace BrainVR.Coeur.EditorTools
             scenario.maxDoseSteps = CoeurTexts.Dose490();
             beat.state = state;
 
-            // --- Portails : entrée devant le cœur, sortie dans la cavité ---
-            var carry = new List<Transform>();
-            foreach (var n in new[] { "Panneau - Textes", "HUD - Consommation", "Consommation", "Alerte THC", "Lumiere joueur" })
-                if (shared.TryGetValue(n, out var go)) carry.Add(go.transform);
-            var outsideArrival = new GameObject("Arrivee (sortie du coeur)").transform;
-            outsideArrival.SetPositionAndRotation(new Vector3(0f, 0f, EntranceZ - 1.7f), Quaternion.identity);
-            var entrance = BuildPortal("Portail - Entrer dans le coeur", new Vector3(0f, 0f, EntranceZ), 0f, "Entrer dans le cœur", cam);
-            var exit = BuildPortal("Portail - Sortir du coeur", exitPos, 180f, "Sortir du cœur", cam);
-            entrance.destination = exit; entrance.arrival = outsideArrival; entrance.isInside = false;
-            exit.destination = entrance; exit.arrival = innerArrival; exit.isInside = true;
-            entrance.carry = exit.carry = carry.ToArray();
-            entrance.fader = exit.fader = scenario.fader;
+            // --- Le joueur peut aller dans le cœur : textes, jauge et bloc « Consommer » le suivent ---
+            FollowPlayer(shared);
 
             // --- Sauvegarde + build ---
             B.EnsureFolder("Assets", "Coeur");
@@ -304,7 +297,7 @@ namespace BrainVR.Coeur.EditorTools
             main.loop = true;
             main.prewarm = true;
             main.startLifetime = 3.6f;
-            main.startSpeed = -2.4f; // vers le centre (le cœur)
+            main.startSpeed = -3.6f; // vers le centre (le cœur)
             main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.14f);
             main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.75f, 0.02f, 0.06f), new Color(1f, 0.25f, 0.2f));
             main.maxParticles = 1500;
@@ -313,7 +306,7 @@ namespace BrainVR.Coeur.EditorTools
             em.rateOverTime = 160f;
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 9.5f;
+            shape.radius = 14f;
             shape.radiusThickness = 0f; // émis depuis la surface de la sphère
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.renderMode = ParticleSystemRenderMode.Billboard;
@@ -337,231 +330,111 @@ namespace BrainVR.Coeur.EditorTools
         }
 
         // ---------------------------------------------------------------------
-        // Intérieur du cœur : une cavité (ellipsoïde vue de l'intérieur) qui bat avec le cœur
-        const float RX = 6f, RY = 4.6f, RZ = 9f, WallCenterY = 2.6f;
-
-        static HeartInterior BuildInterior(HeartBeat beat, Material heartMat, out List<Light> lights, out ParticleSystem blood,
-                                           out Transform wall, out Transform arrival, out Vector3 exitPos)
+        // Dedans : lumières qui flambent, jet de sang, récepteurs CB1 posés sur la paroi du vrai modèle
+        static HeartInterior BuildInside(HeartBeat beat, MeshCollider col, Transform meshT, Vector3 center, out ParticleSystem blood)
         {
             var root = new GameObject("Interieur du coeur");
-            root.transform.position = InteriorOrigin;
-            var wallMat = WallMaterial(heartMat);
-
-            // Paroi : sphère retournée (on voit l'intérieur), avec collider pour ne pas en sortir
-            var wallGo = new GameObject("Paroi (cavite)", typeof(MeshFilter), typeof(MeshRenderer));
-            wallGo.transform.SetParent(root.transform, false);
-            wallGo.transform.localPosition = new Vector3(0f, WallCenterY, 0f);
-            wallGo.transform.localScale = new Vector3(RX, RY, RZ);
-            var sphere = InvertedSphere(64, 40);
-            wallGo.GetComponent<MeshFilter>().sharedMesh = sphere;
-            wallGo.GetComponent<MeshRenderer>().sharedMaterial = wallMat;
-            wallGo.AddComponent<MeshCollider>().sharedMesh = sphere;
-            wall = wallGo.transform;
-
-            // Sol de la cavité (la paroi continue en dessous, cachée)
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            floor.name = "Sol (cavite)";
-            Object.DestroyImmediate(floor.GetComponent<Collider>());
-            floor.transform.SetParent(root.transform, false);
-            floor.transform.localScale = new Vector3(RX * 1.9f, 0.02f, RZ * 1.9f);
-            floor.GetComponent<Renderer>().sharedMaterial = wallMat;
-            var floorCol = new GameObject("Sol (collider)").AddComponent<BoxCollider>();
-            floorCol.transform.SetParent(root.transform, false);
-            floorCol.transform.localPosition = new Vector3(0f, -0.05f, 0f);
-            floorCol.size = new Vector3(RX * 2.2f, 0.1f, RZ * 2.2f);
-
-            // Lumières de la cavité
-            lights = new List<Light>
-            {
-                AddLight("Lumiere cavite avant", root.transform.position + new Vector3(0f, 3.5f, 5f), new Color(1f, 0.3f, 0.3f), 10f, 14f),
-                AddLight("Lumiere cavite arriere", root.transform.position + new Vector3(0f, 3.5f, -5f), Crimson, 10f, 14f),
-                AddLight("Lumiere cavite haut", root.transform.position + new Vector3(0f, 5.5f, 0f), new Color(1f, 0.55f, 0.5f), 6f, 10f),
-            };
-
+            root.transform.position = center;
             var interior = root.AddComponent<HeartInterior>();
             interior.beat = beat;
-
-            // Valves aux deux extrémités : 3 feuillets qui s'ouvrent dans le sens du sang
-            var leaflets = new List<Transform>();
-            var valveMat = SimpleLit("Valve", new Color(0.95f, 0.78f, 0.75f), 0.6f);
-            foreach (var z in new[] { -RZ * 0.78f, RZ * 0.78f })
+            interior.insideLights = new[]
             {
-                var valve = new GameObject(z < 0 ? "Valve (entree du sang)" : "Valve (sortie du sang)");
-                valve.transform.SetParent(root.transform, false);
-                valve.transform.localPosition = new Vector3(0f, WallCenterY, z);
-                Ring(valve.transform, 1.45f, new Color(0.95f, 0.7f, 0.7f), 0.12f);
-                for (int i = 0; i < 3; i++)
-                {
-                    var pivot = new GameObject("Feuillet " + (i + 1)).transform;
-                    pivot.SetParent(valve.transform, false);
-                    var rot = Quaternion.AngleAxis(i * 120f, Vector3.forward);
-                    pivot.localRotation = rot;
-                    pivot.localPosition = rot * new Vector3(0f, 1.35f, 0f);
-                    var leaf = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    Object.DestroyImmediate(leaf.GetComponent<Collider>());
-                    leaf.name = "Membrane";
-                    leaf.transform.SetParent(pivot, false);
-                    leaf.transform.localPosition = new Vector3(0f, -0.68f, 0f);
-                    leaf.transform.localScale = new Vector3(1.5f, 1.4f, 0.07f);
-                    leaf.GetComponent<Renderer>().sharedMaterial = valveMat;
-                    leaflets.Add(pivot);
-                }
-                Label3D(valve.transform, new Vector3(0f, 1.9f, z < 0 ? 0.3f : -0.3f), z < 0 ? 180f : 0f, "Valve", 0.8f);
-            }
-            interior.valveLeaflets = leaflets.ToArray();
+                AddLight("Lumiere interieure haut", center + Vector3.up * 1.8f, new Color(1f, 0.15f, 0.12f), 3f, 7f),
+                AddLight("Lumiere interieure bas", center - Vector3.up * 1.6f, new Color(1f, 0.25f, 0.2f), 3f, 6f),
+            };
+            interior.baseIntensity = 3f;
+            interior.flashIntensity = 22f;
 
-            // Signal électrique : du nœud sinusal (en haut) le long de la paroi
-            var signalMat = SpriteMat("Signal_electrique", Color.white);
-            var lines = new List<LineRenderer>();
-            float[] phis = { 20f, 70f, 110f, 160f, 200f, 250f, 290f, 340f };
-            for (int k = 0; k < phis.Length; k++)
-            {
-                var lr = new GameObject("Signal " + (k + 1)).AddComponent<LineRenderer>();
-                lr.transform.SetParent(root.transform, false);
-                lr.useWorldSpace = false;
-                lr.sharedMaterial = signalMat;
-                lr.widthMultiplier = 0.07f;
-                const int n = 40;
-                lr.positionCount = n;
-                for (int i = 0; i < n; i++)
-                {
-                    float th = Mathf.Lerp(0.12f, 0.62f, i / (n - 1f)) * Mathf.PI;
-                    lr.SetPosition(i, OnWall(th, phis[k] * Mathf.Deg2Rad, 0.97f));
-                }
-                lines.Add(lr);
-            }
-            interior.conduction = lines.ToArray();
-            var node = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Object.DestroyImmediate(node.GetComponent<Collider>());
-            node.name = "Noeud sinusal";
-            node.transform.SetParent(root.transform, false);
-            node.transform.localPosition = OnWall(0.12f * Mathf.PI, 0f, 0.95f);
-            node.transform.localScale = Vector3.one * 0.35f;
-            node.GetComponent<Renderer>().sharedMaterial = Emissive("Noeud_sinusal", new Color(0.89f, 0.94f, 0.18f), 2f);
-            Label3D(root.transform, node.transform.localPosition + new Vector3(0f, -0.7f, 0f), 180f, "Nœud sinusal : il crée le signal électrique de chaque battement", 0.45f);
-
-            // Récepteurs cannabinoïdes (CB1) sur la paroi
-            var receptorMat = Emissive("Recepteur_CB1", new Color(0.46f, 0.81f, 0.07f), 1f);
-            var receptors = new List<Renderer>();
-            var rnd = new System.Random(7);
-            for (int i = 0; i < 40; i++)
-            {
-                float th = Mathf.Lerp(0.3f, 0.62f, (float)rnd.NextDouble()) * Mathf.PI;
-                float ph = (float)rnd.NextDouble() * Mathf.PI * 2f;
-                var rc = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                Object.DestroyImmediate(rc.GetComponent<Collider>());
-                rc.name = "Recepteur CB1";
-                rc.transform.SetParent(wallGo.transform, true);
-                rc.transform.position = root.transform.TransformPoint(OnWall(th, ph, 0.96f));
-                rc.transform.localScale = new Vector3(0.22f / RX, 0.22f / RY, 0.22f / RZ);
-                rc.GetComponent<Renderer>().sharedMaterial = receptorMat;
-                receptors.Add(rc.GetComponent<Renderer>());
-            }
-            interior.receptors = receptors.ToArray();
-            Label3D(root.transform, new Vector3(-RX * 0.62f, 2.2f, -1f), -60f,
-                "Récepteurs cannabinoïdes (CB1) : le THC s'y fixe (ils deviennent violets)", 0.45f);
-
-            // Le sang traverse la cavité d'une valve à l'autre, au rythme du cœur
-            blood = CreateInnerBlood(root.transform);
-
-            arrival = new GameObject("Arrivee (dans le coeur)").transform;
-            arrival.SetParent(root.transform, false);
-            arrival.localPosition = new Vector3(0f, 0f, -RZ * 0.4f);
-            exitPos = root.transform.TransformPoint(new Vector3(0f, 0f, -RZ * 0.62f));
-            return interior;
-        }
-
-        /// <summary>Point sur la paroi (repère de la cavité) : th = angle depuis le haut, ph = autour de l'axe vertical.</summary>
-        static Vector3 OnWall(float th, float ph, float k) =>
-            new Vector3(RX * k * Mathf.Sin(th) * Mathf.Cos(ph), WallCenterY + RY * k * Mathf.Cos(th), RZ * k * Mathf.Sin(th) * Mathf.Sin(ph));
-
-        static ParticleSystem CreateInnerBlood(Transform root)
-        {
-            var go = new GameObject("Flux sanguin (cavite)");
-            go.transform.SetParent(root, false);
-            go.transform.localPosition = new Vector3(0f, WallCenterY, -RZ * 0.75f);
+            // Jet de sang : de la pointe du cœur vers le haut (vers l'aorte) à chaque battement
+            var go = new GameObject("Jet de sang (interieur)");
+            go.transform.SetParent(root.transform, false);
+            go.transform.position = center - Vector3.up * 2.6f;
+            go.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
             main.loop = true;
-            main.prewarm = true;
-            main.startLifetime = 3.2f;
-            main.startSpeed = new ParticleSystem.MinMaxCurve(3.5f, 5f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.2f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.7f, 0.02f, 0.05f), new Color(1f, 0.2f, 0.18f));
-            main.maxParticles = 1200;
+            main.startLifetime = 1.6f;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(3.5f, 6.5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.07f, 0.18f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.75f, 0.02f, 0.05f), new Color(1f, 0.25f, 0.2f));
+            main.maxParticles = 2500;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var em = ps.emission;
-            em.rateOverTime = 220f;
+            em.rateOverTime = 0f; // uniquement des jets, à chaque battement
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 14f;
-            shape.radius = 1.2f;
+            shape.angle = 28f;
+            shape.radius = 0.6f;
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(DustMaterialPath);
             r.shadowCastingMode = ShadowCastingMode.Off;
             ps.Play();
-            return ps;
-        }
+            interior.bloodBurst = ps;
+            blood = ps;
 
-        // ---------------------------------------------------------------------
-        // Portail lumineux : anneau + voile + texte
-        static HeartPortal BuildPortal(string name, Vector3 groundPos, float yaw, string label, Camera cam)
-        {
-            var root = new GameObject(name);
-            root.transform.SetPositionAndRotation(groundPos, Quaternion.Euler(0f, yaw, 0f));
-            var visual = new GameObject("Anneau").transform;
-            visual.SetParent(root.transform, false);
-            visual.localPosition = new Vector3(0f, 1.15f, 0f);
-            Ring(visual, 1.05f, new Color(0f, 0.83f, 1f), 0.08f);
-            // Voile rond (disque plat) à l'intérieur de l'anneau
-            var veil = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Object.DestroyImmediate(veil.GetComponent<Collider>());
-            veil.name = "Voile";
-            veil.transform.SetParent(root.transform, false);
-            veil.transform.localPosition = new Vector3(0f, 1.15f, 0f);
-            veil.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            veil.transform.localScale = new Vector3(2.05f, 0.002f, 2.05f);
-            veil.GetComponent<Renderer>().sharedMaterial = SpriteMat("Voile_portail", new Color(0f, 0.83f, 1f, 0.14f));
-            Label3D(root.transform, new Vector3(0f, 2.5f, 0f), 0f, label, 0.7f, Color.white);
-            var portal = root.AddComponent<HeartPortal>();
-            portal.visual = visual;
-            return portal;
-        }
-
-        static void Ring(Transform parent, float radius, Color color, float width)
-        {
-            var lr = new GameObject("Cercle").AddComponent<LineRenderer>();
-            lr.transform.SetParent(parent, false);
-            lr.useWorldSpace = false;
-            lr.loop = true;
-            lr.widthMultiplier = width;
-            lr.sharedMaterial = SpriteMat("Anneau", Color.white);
-            lr.startColor = lr.endColor = color;
-            const int n = 64;
-            lr.positionCount = n;
-            for (int i = 0; i < n; i++)
+            // Récepteurs CB1 : petites sphères vertes à moitié dans la paroi (visibles dedans et dehors)
+            Physics.SyncTransforms();
+            var receptorMat = Emissive("Recepteur_CB1", new Color(0.46f, 0.81f, 0.07f), 1f);
+            var receptors = new List<Renderer>();
+            var bnd = col.bounds;
+            float reach = bnd.extents.magnitude;
+            Random.InitState(11);
+            for (int i = 0; i < 500 && receptors.Count < 70; i++)
             {
-                float a = i * Mathf.PI * 2f / n;
-                lr.SetPosition(i, new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, 0f));
+                var dir = Random.onUnitSphere;
+                var origin = bnd.center + dir * reach * 1.5f;
+                if (!col.Raycast(new Ray(origin, (bnd.center - origin).normalized), out var hit, reach * 3f)) continue;
+                var rc = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Object.DestroyImmediate(rc.GetComponent<Collider>());
+                rc.name = "Recepteur CB1";
+                rc.transform.position = hit.point;
+                rc.transform.SetParent(meshT, true);
+                rc.transform.localScale = Vector3.one * (0.18f / meshT.lossyScale.x);
+                var rr = rc.GetComponent<Renderer>();
+                rr.sharedMaterial = receptorMat;
+                rr.shadowCastingMode = ShadowCastingMode.Off;
+                receptors.Add(rr);
+            }
+            interior.receptors = receptors.ToArray();
+            return interior;
+        }
+
+        /// <summary>Le joueur peut entrer dans le cœur : les panneaux et le bloc le suivent (HeadUpPanel d'Antoine).</summary>
+        static void FollowPlayer(Dictionary<string, GameObject> shared)
+        {
+            foreach (var n in new[] { "Panneau - Textes", "HUD - Consommation" })
+                if (shared.TryGetValue(n, out var go) && go.GetComponent<HeadUpPanel>() is HeadUpPanel hud) hud.enabled = true;
+            if (shared.TryGetValue("Consommation", out var block))
+            {
+                var follow = block.GetComponent<HeadUpPanel>() ?? block.AddComponent<HeadUpPanel>();
+                follow.enabled = true;
+                follow.distance = 0.85f;
+                follow.angleAboveCenter = -30f;
+                follow.angleLeftOfCenter = 24f;
+                follow.followSpeed = 2.5f;
             }
         }
 
-        /// <summary>Texte 3D (TextMeshPro) dans le monde, tourné de <paramref name="yaw"/> degrés.</summary>
-        static void Label3D(Transform parent, Vector3 localPos, float yaw, string text, float size, Color? color = null)
+        /// <summary>Copie du maillage du cœur, faces et normales retournées : on voit l'intérieur de la paroi.</summary>
+        static Mesh FlippedMesh(Mesh src)
         {
-            var go = new GameObject("Texte - " + text.Split(':')[0].Trim());
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            var t = go.AddComponent<TextMeshPro>();
-            if (B.font != null) t.font = B.font;
-            t.text = text;
-            t.fontSize = size * 4f;
-            t.alignment = TextAlignmentOptions.Center;
-            t.rectTransform.sizeDelta = new Vector2(4.5f, 1.2f);
-            t.textWrappingMode = TextWrappingModes.Normal;
-            t.color = color ?? new Color(1f, 0.92f, 0.85f, 0.9f);
+            string path = MatDir + "/Coeur_interieur_mesh.asset";
+            var m = Object.Instantiate(src);
+            m.name = "Coeur (interieur)";
+            var n = m.normals;
+            for (int i = 0; i < n.Length; i++) n[i] = -n[i];
+            m.normals = n;
+            for (int s = 0; s < m.subMeshCount; s++)
+            {
+                var t = m.GetTriangles(s);
+                for (int i = 0; i < t.Length; i += 3) { var tmp = t[i]; t[i] = t[i + 1]; t[i + 1] = tmp; }
+                m.SetTriangles(t, s);
+            }
+            m.RecalculateTangents();
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(m, path);
+            return m;
         }
 
         // ---------------------------------------------------------------------
@@ -598,8 +471,12 @@ namespace BrainVR.Coeur.EditorTools
             var graph = graphGo.AddComponent<EcgGraph>();
             graph.color = green;
 
-            var bpm = B.Label("BPM", canvas, new Vector2(270f, 10f), new Vector2(240f, 170f), "70", 150, FontStyles.Bold);
+            var bpm = B.Label("BPM", canvas, new Vector2(270f, 10f), new Vector2(250f, 170f), "70", 150, FontStyles.Bold);
             bpm.color = green;
+            bpm.textWrappingMode = TextWrappingModes.NoWrap; // « 160 » sur une seule ligne
+            bpm.enableAutoSizing = true;
+            bpm.fontSizeMax = 150f;
+            bpm.fontSizeMin = 80f;
             var unit = B.Label("Unite", canvas, new Vector2(270f, -90f), new Vector2(240f, 50f), "bpm", 36);
             unit.color = green;
             var alarm = B.Label("Alarme", canvas, new Vector2(0f, -H / 2f + 40f), new Vector2(W - 40f, 56f), "", 40, FontStyles.Bold);
@@ -611,74 +488,20 @@ namespace BrainVR.Coeur.EditorTools
             monitor.alarmText = alarm;
         }
 
-        static Mesh InvertedSphere(int lon, int lat)
-        {
-            var verts = new List<Vector3>();
-            var normals = new List<Vector3>();
-            var uvs = new List<Vector2>();
-            var tris = new List<int>();
-            for (int y = 0; y <= lat; y++)
-            {
-                float th = Mathf.PI * y / lat;
-                for (int x = 0; x <= lon; x++)
-                {
-                    float ph = 2f * Mathf.PI * x / lon;
-                    var p = new Vector3(Mathf.Sin(th) * Mathf.Cos(ph), Mathf.Cos(th), Mathf.Sin(th) * Mathf.Sin(ph));
-                    verts.Add(p);
-                    normals.Add(-p); // tournées vers l'intérieur
-                    uvs.Add(new Vector2((float)x / lon * 4f, (float)y / lat * 3f));
-                }
-            }
-            for (int y = 0; y < lat; y++)
-                for (int x = 0; x < lon; x++)
-                {
-                    int a = y * (lon + 1) + x, b = a + lon + 1;
-                    // ordre inversé : faces visibles de l'intérieur
-                    tris.Add(a); tris.Add(a + 1); tris.Add(b);
-                    tris.Add(a + 1); tris.Add(b + 1); tris.Add(b);
-                }
-            var m = new Mesh { name = "Cavite (sphere interieure)" };
-            m.SetVertices(verts);
-            m.SetNormals(normals);
-            m.SetUVs(0, uvs);
-            m.SetTriangles(tris, 0);
-            m.RecalculateBounds();
-            m.RecalculateTangents();
-            string path = MatDir + "/Cavite_mesh.asset";
-            AssetDatabase.DeleteAsset(path);
-            AssetDatabase.CreateAsset(m, path);
-            return m;
-        }
-
         // ---------------------------------------------------------------------
         // Matériaux
-        static Material WallMaterial(Material heartMat)
+        static Material InnerMaterial(Material heartMat)
         {
-            string path = MatDir + "/Paroi_cavite.mat";
+            string path = MatDir + "/Coeur_interieur.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null)
             {
-                mat = new Material(heartMat) { name = "Paroi_cavite" };
+                mat = new Material(heartMat) { name = "Coeur_interieur" };
                 AssetDatabase.CreateAsset(mat, path);
             }
             mat.CopyPropertiesFromMaterial(heartMat);
-            mat.SetColor("_BaseColor", new Color(1f, 0.72f, 0.72f));
-            mat.SetFloat("_BumpScale", 1.4f);
-            EditorUtility.SetDirty(mat);
-            return mat;
-        }
-
-        /// <summary>Matériau non éclairé (lignes, anneaux, voiles), enregistré comme asset pour rester dans la scène.</summary>
-        static Material SpriteMat(string name, Color c)
-        {
-            string path = MatDir + "/" + name + ".mat";
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (mat == null)
-            {
-                mat = new Material(Shader.Find("Sprites/Default")) { name = name };
-                AssetDatabase.CreateAsset(mat, path);
-            }
-            mat.color = c;
+            mat.SetColor("_BaseColor", new Color(1f, 0.7f, 0.68f));
+            mat.SetFloat("_BumpScale", 1.3f);
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -798,17 +621,5 @@ namespace BrainVR.Coeur.EditorTools
             return mat;
         }
 
-        static Material FloorMaterial()
-        {
-            string path = MatDir + "/Sol_coeur.mat";
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (mat != null) return mat;
-            B.EnsureFolder(Dir, "Materials");
-            mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Sol_coeur" };
-            mat.SetColor("_BaseColor", new Color(0.09f, 0.02f, 0.03f));
-            mat.SetFloat("_Smoothness", 0.35f);
-            AssetDatabase.CreateAsset(mat, path);
-            return mat;
-        }
     }
 }

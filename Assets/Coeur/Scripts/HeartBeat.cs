@@ -19,6 +19,8 @@ namespace BrainVR.Coeur
         [Tooltip("Objet qui se contracte (le modèle du cœur)")]
         public Transform heart;
         public Renderer heartRenderer;
+        [Tooltip("Paroi intérieure du cœur (même teinte que l'extérieur)")]
+        public Renderer innerRenderer;
         public CannabisState state;
         [Tooltip("Lumières qui pulsent avec le cœur")]
         public Light[] lights = new Light[0];
@@ -74,7 +76,7 @@ namespace BrainVR.Coeur
         float[] lightBase;
         float timer, nextInterval, lastBeat = -10f, dubOffset = 0.28f;
         MaterialPropertyBlock mpb;
-        Color baseColor = Color.white, currentTint = Color.white;
+        Color baseColor = Color.white, innerBaseColor = Color.white, currentTint = Color.white;
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         readonly List<InputDevice> devices = new List<InputDevice>();
 
@@ -89,6 +91,8 @@ namespace BrainVR.Coeur
             for (int i = 0; i < lights.Length; i++) lightBase[i] = lights[i] ? lights[i].intensity : 0f;
             if (heartRenderer && heartRenderer.sharedMaterial && heartRenderer.sharedMaterial.HasProperty(BaseColorId))
                 baseColor = heartRenderer.sharedMaterial.GetColor(BaseColorId);
+            if (innerRenderer && innerRenderer.sharedMaterial && innerRenderer.sharedMaterial.HasProperty(BaseColorId))
+                innerBaseColor = innerRenderer.sharedMaterial.GetColor(BaseColorId);
             mpb = new MaterialPropertyBlock();
             CurrentBpm = restBpm;
             nextInterval = 60f / CurrentBpm;
@@ -189,6 +193,12 @@ namespace BrainVR.Coeur
                 heartRenderer.GetPropertyBlock(mpb);
                 mpb.SetColor(BaseColorId, baseColor * currentTint);
                 heartRenderer.SetPropertyBlock(mpb);
+                if (innerRenderer)
+                {
+                    innerRenderer.GetPropertyBlock(mpb);
+                    mpb.SetColor(BaseColorId, innerBaseColor * currentTint);
+                    innerRenderer.SetPropertyBlock(mpb);
+                }
             }
         }
 

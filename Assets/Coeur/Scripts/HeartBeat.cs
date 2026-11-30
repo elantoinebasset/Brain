@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -44,6 +45,13 @@ namespace BrainVR.Coeur
         [Tooltip("Teinte du cœur (le scénario l'assombrit quand l'oxygène manque)")]
         public Color tint = Color.white;
 
+        [Header("Intérieur du cœur et sang")]
+        [Tooltip("Autres objets qui se contractent avec le cœur (ex. parois de la cavité intérieure)")]
+        public Transform[] alsoPulse = new Transform[0];
+        public float alsoPulseScale = 0.04f;
+        [Tooltip("Flux sanguins : ils ralentissent puis s'arrêtent si le cœur s'arrête")]
+        public ParticleSystem[] bloodFlows = new ParticleSystem[0];
+
         [Header("Son et vibration")]
         public bool playSound = true;
         [Range(0f, 2f)] public float soundVolume = 1f;
@@ -52,8 +60,17 @@ namespace BrainVR.Coeur
 
         public float CurrentBpm { get; private set; }
         public int BeatCount { get; private set; }
+        /// <summary>Contraction en cours (0 = relâché, ~1 = pic du battement). Lu par le moniteur et l'intérieur.</summary>
+        public float Pulse { get; private set; }
+        /// <summary>Le cœur est en fibrillation (battements chaotiques et faibles).</summary>
+        public bool Fibrillating { get; private set; }
+        /// <summary>Le cœur s'est arrêté.</summary>
+        public bool Stopped { get; private set; }
+        /// <summary>Appelé à chaque battement (moniteur : bip et tracé).</summary>
+        public event Action Beaten;
 
         Vector3 baseScale;
+        Vector3[] alsoBase;
         float[] lightBase;
         float timer, nextInterval, lastBeat = -10f, dubOffset = 0.28f;
         MaterialPropertyBlock mpb;
@@ -66,6 +83,8 @@ namespace BrainVR.Coeur
             if (state == null) state = CannabisState.Instance ?? FindFirstObjectByType<CannabisState>();
             if (heart == null) heart = transform;
             baseScale = heart.localScale;
+            alsoBase = new Vector3[alsoPulse.Length];
+            for (int i = 0; i < alsoPulse.Length; i++) alsoBase[i] = alsoPulse[i] ? alsoPulse[i].localScale : Vector3.one;
             lightBase = new float[lights.Length];
             for (int i = 0; i < lights.Length; i++) lightBase[i] = lights[i] ? lights[i].intensity : 0f;
             if (heartRenderer && heartRenderer.sharedMaterial && heartRenderer.sharedMaterial.HasProperty(BaseColorId))
@@ -93,28 +112,76 @@ namespace BrainVR.Coeur
             }
         }
 
+        /// <summary>
+        /// Fibrillation : le cœur tremble au lieu de battre (contractions rapides, faibles et chaotiques).
+        /// </summary>
+        public void StartFibrillation()
+        {
+            if (Stopped) return;
+            Fibrillating = true;
+        }
+
+        /// <summary>Arrêt cardiaque : plus aucun battement, le sang s'arrête, les lumières baissent.</summary>
+        public void StopHeart()
+        {
+            Fibrillating = false;
+            Stopped = true;
+            CurrentBpm = 0f;
+        }
+
         void Update()
         {
-            CurrentBpm = Mathf.Lerp(CurrentBpm, TargetBpm, 1f - Mathf.Exp(-bpmResponse * Time.deltaTime));
-
-            timer += Time.deltaTime;
-            if (timer >= nextInterval)
+            float pulse;
+            if (Stopped)
             {
-                timer -= nextInterval;
-                Beat();
-                float interval = 60f / Mathf.Max(30f, CurrentBpm);
-                // Arythmie : de temps en temps un battement en avance ou un battement « sauté »
-                if (irregularity > 0f && Random.value < irregularity * 0.4f)
-                    interval *= Random.value < 0.5f ? Random.Range(0.45f, 0.65f) : Random.Range(1.4f, 1.8f);
-                nextInterval = interval;
-                dubOffset = Mathf.Min(0.28f, interval * 0.35f);
+                pulse = 0f;
+                for (int i = 0; i < lights.Length; i++)
+                    if (lights[i]) lights[i].intensity = Mathf.Lerp(lights[i].intensity, lightBase[i] * 0.25f, 1f - Mathf.Exp(-1.2f * Time.deltaTime));
+                SetBloodSpeed(0f);
+            }
+            else if (Fibrillating)
+            {
+                // Tremblement chaotique : petites contractions très rapides et désordonnées
+                CurrentBpm = Mathf.Lerp(CurrentBpm, UnityEngine.Random.Range(250f, 350f), 0.2f);
+                timer += Time.deltaTime;
+                if (timer >= nextInterval)
+                {
+                    timer = 0f;
+                    nextInterval = UnityEngine.Random.Range(0.1f, 0.3f);
+                    lastBeat = Time.time;
+                    BeatCount++;
+                    Beaten?.Invoke();
+                    if (haptics && UnityEngine.Random.value < 0.5f) HapticPulse(hapticAmplitude * 0.4f, 0.03f);
+                }
+                pulse = 0.25f * Bump(Time.time - lastBeat, 0.03f) + 0.05f * Mathf.Sin(Time.time * 37f);
+                SetBloodSpeed(0.25f);
+                ApplyLights(pulse);
+            }
+            else
+            {
+                CurrentBpm = Mathf.Lerp(CurrentBpm, TargetBpm, 1f - Mathf.Exp(-bpmResponse * Time.deltaTime));
+                timer += Time.deltaTime;
+                if (timer >= nextInterval)
+                {
+                    timer -= nextInterval;
+                    Beat();
+                    float interval = 60f / Mathf.Max(30f, CurrentBpm);
+                    // Arythmie : de temps en temps un battement en avance ou un battement « sauté »
+                    if (irregularity > 0f && UnityEngine.Random.value < irregularity * 0.4f)
+                        interval *= UnityEngine.Random.value < 0.5f ? UnityEngine.Random.Range(0.45f, 0.65f) : UnityEngine.Random.Range(1.4f, 1.8f);
+                    nextInterval = interval;
+                    dubOffset = Mathf.Min(0.28f, interval * 0.35f);
+                }
+                float t = Time.time - lastBeat;
+                pulse = Bump(t, 0.06f) + 0.6f * Bump(t, 0.06f + dubOffset);
+                SetBloodSpeed(0.6f + 0.9f * pulse * Mathf.Lerp(1f, 1.6f, Mathf.InverseLerp(restBpm, maxBpm, CurrentBpm)));
+                ApplyLights(pulse);
             }
 
-            float t = Time.time - lastBeat;
-            float pulse = Bump(t, 0.06f) + 0.6f * Bump(t, 0.06f + dubOffset);
+            Pulse = pulse;
             heart.localScale = baseScale * (1f + pulseScale * pulse);
-            for (int i = 0; i < lights.Length; i++)
-                if (lights[i]) lights[i].intensity = lightBase[i] * (1f + lightPulse * pulse);
+            for (int i = 0; i < alsoPulse.Length; i++)
+                if (alsoPulse[i]) alsoPulse[i].localScale = alsoBase[i] * (1f + alsoPulseScale * pulse);
 
             if (heartRenderer)
             {
@@ -127,10 +194,29 @@ namespace BrainVR.Coeur
 
         static float Bump(float t, float center) { float x = (t - center) / 0.06f; return Mathf.Exp(-x * x); }
 
+        void ApplyLights(float pulse)
+        {
+            for (int i = 0; i < lights.Length; i++)
+                if (lights[i]) lights[i].intensity = lightBase[i] * (1f + lightPulse * pulse);
+        }
+
+        void SetBloodSpeed(float speed)
+        {
+            foreach (var ps in bloodFlows)
+            {
+                if (ps == null) continue;
+                var main = ps.main;
+                main.simulationSpeed = Mathf.Lerp(main.simulationSpeed, speed, 1f - Mathf.Exp(-3f * Time.deltaTime));
+                var em = ps.emission;
+                em.enabled = speed > 0.01f || main.simulationSpeed > 0.05f;
+            }
+        }
+
         void Beat()
         {
             lastBeat = Time.time;
             BeatCount++;
+            Beaten?.Invoke();
             if (playSound) BrainAudio.PlayAt(BrainSfx.Heartbeat, heart.position, soundVolume);
             if (haptics) StartCoroutine(Haptics());
         }
@@ -140,12 +226,12 @@ namespace BrainVR.Coeur
             // Plus fort quand le cœur s'emballe
             float k = Mathf.InverseLerp(restBpm, maxBpm + 30f, CurrentBpm);
             float amp = hapticAmplitude * Mathf.Lerp(0.6f, 1.3f, k);
-            Pulse(Mathf.Clamp01(amp), 0.07f);
+            HapticPulse(Mathf.Clamp01(amp), 0.07f);
             yield return new WaitForSeconds(dubOffset);
-            Pulse(Mathf.Clamp01(amp * 0.6f), 0.05f);
+            if (!Stopped) HapticPulse(Mathf.Clamp01(amp * 0.6f), 0.05f);
         }
 
-        void Pulse(float amplitude, float duration)
+        void HapticPulse(float amplitude, float duration)
         {
             devices.Clear();
             InputDevices.GetDevicesWithCharacteristics(InputDeviceCharacteristics.Controller | InputDeviceCharacteristics.HeldInHand, devices);

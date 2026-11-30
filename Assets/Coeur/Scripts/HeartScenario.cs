@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 
 namespace BrainVR.Coeur
 {
-    public enum HeartAction { Aucune, FlotDeMolecules, Tachycardie, Arythmie, ManqueOxygene, ChuteTension }
+    public enum HeartAction { Aucune, FlotDeMolecules, Tachycardie, Arythmie, ManqueOxygene, ChuteTension, ArretCardiaque }
 
     /// <summary>Une étape de la séquence 490 mg du cœur : un texte (panneau) ou une ALERTE (picto + son).</summary>
     [Serializable]
@@ -41,6 +41,8 @@ namespace BrainVR.Coeur
         public HeartBeat beat;
         [Tooltip("Collider du cœur (les molécules se fixent à sa surface)")]
         public Collider heartCollider;
+        [Tooltip("Cavité intérieure : quand le joueur y est, les molécules se fixent sur ses récepteurs")]
+        public HeartInterior interior;
 
         [Header("Textes 49 mg (1re prise)")]
         public List<TextGroup> groups = new List<TextGroup>();
@@ -54,6 +56,8 @@ namespace BrainVR.Coeur
         public float tachycardiaFloorBpm = 160f;
         [Range(0f, 1f)] public float arrhythmia = 0.6f;
         public Color oxygenLackTint = new Color(0.55f, 0.45f, 0.65f);
+        [Tooltip("Durée de la fibrillation (le cœur tremble) avant l'arrêt (s)")]
+        public float fibrillationDuration = 4f;
 
         [Header("Molécules de THC")]
         public Material moleculeMaterial;
@@ -176,12 +180,25 @@ namespace BrainVR.Coeur
                 case HeartAction.ManqueOxygene:
                     if (beat) beat.tint = oxygenLackTint;
                     break;
+                case HeartAction.ArretCardiaque:
+                    StartCoroutine(CardiacArrest());
+                    break;
                 case HeartAction.ChuteTension:
                     // Vertige : l'écran s'assombrit un moment (la caméra ne bouge jamais)
                     BrainAudio.Play(BrainSfx.FadeDip);
                     if (fader) fader.Dip(0.85f, 0.8f, 1.5f, 1.8f);
                     break;
             }
+        }
+
+        // Comme à l'hôpital : le tracé devient chaotique (fibrillation), puis plat (asystolie) avec un son continu
+        IEnumerator CardiacArrest()
+        {
+            if (beat == null) yield break;
+            beat.StartFibrillation();
+            yield return new WaitForSeconds(fibrillationDuration);
+            beat.StopHeart();
+            BrainAudio.Play(BrainSfx.Darkness);
         }
 
         IEnumerator ReturnToHub()
@@ -199,13 +216,19 @@ namespace BrainVR.Coeur
         // Molécules de THC : partent de devant le joueur, volent jusqu'au cœur et s'y fixent
         IEnumerator LaunchMolecules(int count, float interval = 0.12f)
         {
-            if (moleculeMaterial == null || heartCollider == null) yield break;
+            if (moleculeMaterial == null || (heartCollider == null && interior == null)) yield break;
             var cam = Camera.main;
             for (int i = 0; i < count; i++)
             {
                 Vector3 from = cam ? cam.transform.position + cam.transform.forward * 0.8f + UnityEngine.Random.insideUnitSphere * 0.4f
                                    : heartCollider.bounds.center + Vector3.back * 6f;
-                if (TrySurfacePoint(out var point, out var normal))
+                if (HeartPortal.PlayerInside && interior != null)
+                {
+                    var receptor = interior.PickReceptor();
+                    if (receptor != null)
+                        StartCoroutine(Fly(from, receptor.transform.position, (interior.transform.position - receptor.transform.position).normalized, receptor));
+                }
+                else if (TrySurfacePoint(out var point, out var normal))
                     StartCoroutine(Fly(from, point, normal));
                 if (i % 3 == 0) BrainAudio.Play(BrainSfx.MoleculeLaunch, 0.5f);
                 yield return new WaitForSeconds(interval);
@@ -214,6 +237,8 @@ namespace BrainVR.Coeur
 
         bool TrySurfacePoint(out Vector3 point, out Vector3 normal)
         {
+            point = Vector3.zero; normal = Vector3.up;
+            if (heartCollider == null) return false;
             var b = heartCollider.bounds;
             for (int k = 0; k < 6; k++)
             {
@@ -229,7 +254,7 @@ namespace BrainVR.Coeur
             return false;
         }
 
-        IEnumerator Fly(Vector3 from, Vector3 to, Vector3 normal)
+        IEnumerator Fly(Vector3 from, Vector3 to, Vector3 normal, Renderer receptor = null)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = "Molecule THC";
@@ -242,7 +267,7 @@ namespace BrainVR.Coeur
             trail.startWidth = moleculeSize * 0.6f;
             trail.endWidth = 0f;
 
-            Vector3 mid = (from + to) * 0.5f + Vector3.up * 1.5f + UnityEngine.Random.insideUnitSphere;
+            Vector3 mid = (from + to) * 0.5f + Vector3.up * (receptor != null ? 0.6f : 1.5f) + UnityEngine.Random.insideUnitSphere * (receptor != null ? 0.4f : 1f);
             float duration = Mathf.Max(0.5f, Vector3.Distance(from, to) / moleculeSpeed);
             for (float t = 0f; t < 1f; t += Time.deltaTime / duration)
             {
@@ -250,9 +275,10 @@ namespace BrainVR.Coeur
                 go.transform.position = Vector3.Lerp(Vector3.Lerp(from, mid, u), Vector3.Lerp(mid, to, u), u);
                 yield return null;
             }
-            // Fixée au cœur : elle bat avec lui
+            // Fixée au cœur (ou sur un récepteur de la cavité) : elle bat avec lui
             go.transform.position = to + normal * moleculeSize * 0.3f;
-            go.transform.SetParent(heartCollider.transform, true);
+            go.transform.SetParent(receptor != null ? receptor.transform : heartCollider.transform, true);
+            if (receptor != null && interior != null) interior.Bind(receptor);
             Destroy(trail);
             if (UnityEngine.Random.value < 0.3f) BrainAudio.PlayAt(BrainSfx.MoleculeBind, to, 0.5f);
             attached.Add(go.transform);

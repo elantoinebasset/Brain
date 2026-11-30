@@ -15,20 +15,35 @@ Même fonctionnement que la scène Cerveau d'Antoine. `Assets/Brain/` et la scè
 ## Déroulé
 1. Textes d'introduction (le cœur), le joueur est bloqué pendant la lecture (`IntroLock` d'Antoine).
 2. **1re prise** (« Consommer », grip) : textes 49 mg, molécules de THC violettes qui se fixent sur le cœur,
-   le cœur accélère (~70 → ~110 bpm).
-3. Prises suivantes jusqu'à **490 mg** : séquence ALERTE — tachycardie (≥ 160 bpm), troubles du rythme
-   (battements irréguliers), manque d'oxygène (le cœur s'assombrit), chute de tension (l'écran s'assombrit),
-   intoxication aiguë.
+   le cœur accélère (~70 → ~110 bpm). Comme dans le cerveau, le bloc est verrouillé pendant ces textes.
+3. Prises suivantes jusqu'à **490 mg** : séquence ALERTE — tachycardie (≥ 160 bpm), troubles du rythme,
+   manque d'oxygène (le cœur s'assombrit), chute de tension (l'écran s'assombrit), intoxication aiguë,
+   puis **arrêt cardiaque** : fibrillation (le tracé devient chaotique), puis le cœur s'arrête net,
+   le sang s'immobilise, ligne plate et son continu (« ASYSTOLIE »), avec un texte nuancé (« dans de rares cas »).
 4. Fin de simulation → fondu → retour au **MondeBlanc**.
 
-Le battement est **visible** (contraction lub-dub), **audible** (son d'Antoine) et **ressenti** (vibration des manettes).
+## Moniteur cardiaque
+En bas à droite du champ de vision (suit le regard) : tracé ECG vert (ondes P, QRS, T), fréquence en bpm,
+bip à chaque battement, alarmes TACHYCARDIE / ARYTHMIE / ASYSTOLIE.
+
+## Entrer dans le cœur
+Un **portail lumineux** « Entrer dans le cœur » se trouve devant le cœur : on marche dedans → fondu →
+on est dans une **cavité du cœur** : la paroi bat, les **valves** s'ouvrent et se ferment, le **signal électrique**
+(jaune) part du nœud sinusal à chaque battement, le sang traverse la cavité, et les **récepteurs CB1** (verts)
+deviennent violets quand on consomme (le THC s'y fixe). Le panneau de textes, la jauge et le bloc « Consommer »
+suivent le joueur. Portail « Sortir du cœur » pour ressortir.
+
+Le battement est **visible**, **audible** et **ressenti** (vibration des manettes). Pas de saut (comme dans le cerveau).
 
 ## Test sans casque (vue Game)
 - **C** = consommer (+49 mg), **Espace** = texte suivant, **B** = cacher les textes
 
 ## Fichiers
 - `Scripts/HeartBeat.cs` — battement : rythme selon le THC, contraction, lumières, son, vibration
-- `Scripts/HeartScenario.cs` — scénario THC du cœur (textes 49 mg, séquence 490 mg, molécules, retour)
+- `Scripts/HeartScenario.cs` — scénario THC du cœur (textes 49 mg, séquence 490 mg, arrêt cardiaque, molécules, retour)
+- `Scripts/HeartMonitor.cs`, `Scripts/EcgGraph.cs` — moniteur cardiaque (ECG, bpm, bip, ligne plate)
+- `Scripts/HeartPortal.cs` — portails entrée / sortie de la cavité
+- `Scripts/HeartInterior.cs` — cavité : valves, signal électrique, récepteurs CB1
 - `Editor/CoeurTexts.cs` — **tous les textes** (à modifier ici, puis recréer la scène)
 - `Editor/CoeurSceneBuilder.cs` — construit la scène
 - `Models/`, `Materials/` — modèle du cœur et matériaux · `CREDITS.md` — licence du modèle (CC BY-NC)

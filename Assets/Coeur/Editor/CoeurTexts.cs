@@ -82,6 +82,9 @@ namespace BrainVR.Coeur.EditorTools
               "panique, malaise. Dans l'heure qui suit la consommation de cannabis, le risque d'**infarctus** est " +
               "multiplié par près de cinq.", after: 5f),
             T("Notre moteur est désormais fortement perturbé."),
+            A("ARRÊT CARDIAQUE !", HeartAction.ArretCardiaque, flash: true, duration: 6f),
+            T("Dans de rares cas, une intoxication massive au THC peut aller jusqu'à l'**arrêt cardiaque**, " +
+              "surtout chez les personnes dont le cœur est déjà fragile.", after: 5f),
             T("**Fin de simulation** : une exposition massive au THC peut entraîner une intoxication aiguë et nécessite " +
               "une vigilance médicale.", after: 6f),
         };

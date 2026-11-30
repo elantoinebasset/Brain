@@ -73,6 +73,7 @@ namespace BrainVR.Intro.EditorTools
             // --- XR Origin ---
             var rig = (GameObject)PrefabUtility.InstantiatePrefab(xrPrefab, scene);
             rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            B.DisableJump(rig); // comme dans le cerveau : pas de saut
             var hands = AssetDatabase.LoadAssetAtPath<GameObject>(B.HandsPermissionsPrefab);
             if (hands != null) PrefabUtility.InstantiatePrefab(hands, scene);
             if (Object.FindFirstObjectByType<EventSystem>() == null)

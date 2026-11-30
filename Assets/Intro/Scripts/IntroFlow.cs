@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Utilities;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 namespace BrainVR.Intro
@@ -12,10 +13,10 @@ namespace BrainVR.Intro
     /// <summary>
     /// Déroulé de la scène Intro :
     /// 1. Menu : logo (nom du jeu) + petit texte d'intro + bouton « Entrer dans la simulation ».
-    /// 2. Écran de chargement : logo au centre, explication des commandes de chaque côté du joueur.
-    ///    La scène du cerveau se charge en arrière-plan ; une fois prête :
+    /// 2. Écran de chargement : logo + schéma des manettes.
+    ///    La scène suivante (le monde blanc / hub) se charge en arrière-plan ; une fois prête :
     ///    « Appuyez sur n'importe quel bouton pour continuer ».
-    /// 3. Fondu au noir puis activation de la scène du cerveau.
+    /// 3. Fondu au noir puis activation du hub, où le joueur choisit l'organe (Cœur, Cerveau, Yeux).
     /// Test sans casque (vue Game) : Entrée = bouton du menu, puis n'importe quelle touche.
     /// </summary>
     public class IntroFlow : MonoBehaviour
@@ -23,15 +24,16 @@ namespace BrainVR.Intro
         enum Step { Menu, Chargement, Pret, Transition }
 
         [Header("Scène suivante")]
-        [Tooltip("Nom de la scène du cerveau (doit être dans File > Build Profiles > Scene List)")]
-        public string brainSceneName = "SampleScene";
+        [Tooltip("Nom de la scène chargée après l'intro : le monde blanc (doit être dans File > Build Profiles > Scene List)")]
+        [FormerlySerializedAs("brainSceneName")]
+        public string nextSceneName = "Hub";
 
         [Header("Menu")]
         public GameObject menuPanel;
         public Button startButton;
 
         [Header("Écran de chargement")]
-        [Tooltip("Logo + panneaux de commandes gauche / droite")]
+        [Tooltip("Logo + schéma des manettes")]
         public GameObject loadingRoot;
         public TMP_Text loadingStatus;
         [Tooltip("Durée minimale de l'écran de chargement (s), pour laisser le temps de lire les commandes")]
@@ -101,10 +103,10 @@ namespace BrainVR.Intro
             Show(Step.Chargement);
             if (fader) fader.FadeIn(fadeDuration);
 
-            op = SceneManager.LoadSceneAsync(brainSceneName);
+            op = SceneManager.LoadSceneAsync(nextSceneName);
             if (op == null)
             {
-                Debug.LogError($"[Intro] Scène « {brainSceneName} » introuvable : ajoute-la dans File > Build Profiles > Scene List.");
+                Debug.LogError($"[Intro] Scène « {nextSceneName} » introuvable : ajoute-la dans File > Build Profiles > Scene List.");
                 yield break;
             }
             op.allowSceneActivation = false;
@@ -121,7 +123,7 @@ namespace BrainVR.Intro
 
             step = Step.Pret;
             if (loadingStatus) loadingStatus.text = readyMessage;
-            Debug.Log("[Intro] Scène du cerveau chargée : en attente d'un bouton.");
+            Debug.Log("[Intro] Scène suivante chargée : en attente d'un bouton.");
             // N'importe quel bouton : manettes (A, B, X, Y, gâchettes, grip, joysticks cliqués), clavier, souris
             anyButton = InputSystem.onAnyButtonPress.CallOnce(_ => Continue());
         }
@@ -151,7 +153,7 @@ namespace BrainVR.Intro
                 }
                 yield return null;
             }
-            // Le ScreenFader de la scène du cerveau rouvre au noir.
+            // Le ScreenFader de la scène suivante rouvre au noir.
             op.allowSceneActivation = true;
         }
     }

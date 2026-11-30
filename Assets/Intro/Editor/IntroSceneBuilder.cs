@@ -12,33 +12,36 @@ using UnityEngine.XR.Interaction.Toolkit.UI;
 namespace BrainVR.Intro.EditorTools
 {
     /// <summary>
-    /// Tools > Intro VR > Créer la scène Intro :
-    /// crée Assets/Intro/Scenes/Intro.unity (XR Origin, menu, écran de chargement, fondu, particules)
-    /// et la place en premier dans la liste des scènes du build, avant la scène du cerveau.
-    /// Ne modifie PAS la scène du cerveau (SampleScene).
+    /// Tools > Intro VR > Créer la scène Intro : Assets/Intro/Scenes/Intro.unity (menu, écran de chargement).
+    /// Tools > Intro VR > Créer la scène Hub : Assets/Intro/Scenes/Hub.unity (monde blanc, tableaux Cœur / Cerveau / Yeux)
+    /// — voir HubSceneBuilder.cs.
+    /// Ordre du build : Intro → Hub → SampleScene. Ne modifie PAS la scène du cerveau (SampleScene).
     /// </summary>
     public static class IntroSceneBuilder
     {
-        const string IntroDir = "Assets/Intro";
+        internal const string IntroDir = "Assets/Intro";
         const string ScenePath = IntroDir + "/Scenes/Intro.unity";
         const string ButtonSpritePath = IntroDir + "/Sprites/Bouton_entrer.png";
         const string ControllersSpritePath = IntroDir + "/Sprites/Manettes.png";
         const string BrainScenePath = "Assets/Scenes/SampleScene.unity";
-        const string XrOriginPrefab = "Assets/VRTemplateAssets/Prefabs/Setup/Complete XR Origin Set Up Hands Variant.prefab";
-        const string HandsPermissionsPrefab = "Assets/VRTemplateAssets/Prefabs/Setup/Hands Permissions Manager.prefab";
-        const string FadeMaterialPath = "Assets/Brain/Materials/Flash_alerte.mat";
+        internal const string HubScenePath = IntroDir + "/Scenes/Hub.unity";
+        internal const string XrOriginPrefab = "Assets/VRTemplateAssets/Prefabs/Setup/Complete XR Origin Set Up Hands Variant.prefab";
+        internal const string HandsPermissionsPrefab = "Assets/VRTemplateAssets/Prefabs/Setup/Hands Permissions Manager.prefab";
+        internal const string FadeMaterialPath = "Assets/Brain/Materials/Flash_alerte.mat";
         const string DustMaterialPath = "Assets/Brain/Materials/Poussiere_neuronale.mat";
 
-        const string GameName = "Voyage au cœur du <color=#D60A3D>cerveau</color>";
+        const string GameName = "Voyage au cœur du <color=#D60A3D>corps</color>";
+        const string IntroTitle = "Bienvenue dans le corps humain !";
         const string IntroText =
-            "Grâce à cette expérience en réalité virtuelle, vous allez plonger au cœur de votre cerveau " +
-            "et découvrir comment le THC agit sur lui et perturbe son fonctionnement. " +
-            "Préparez-vous à vivre une immersion inédite pour comprendre les effets du cannabis de l'intérieur !";
+            "Dans cette expérience en réalité virtuelle, vous allez découvrir comment le THC agit sur le corps humain " +
+            "et perturbe son fonctionnement. Vous arriverez dans un espace blanc avec trois tableaux : " +
+            "le <b>cœur</b>, le <b>cerveau</b> et les <b>yeux</b>. " +
+            "Visez un tableau avec la manette et appuyez sur la <b>gâchette</b> pour l'explorer.";
 
         // Cadre des panneaux : même construction que les panneaux de texte d'Antoine (BrainGeneratorWindow)
         static readonly Color FrameCyan = new Color(0f, 0.83f, 1f);
         static readonly Color FrameBackground = new Color(0f, 0f, 0f, 0.38f);
-        const float FramePadding = 70f;
+        internal const float FramePadding = 70f;
 
         // Palette du doc
         static readonly Color Crimson = Hex(0xD6, 0x0A, 0x3D);
@@ -46,7 +49,7 @@ namespace BrainVR.Intro.EditorTools
         static readonly Color RebeccaPurple = Hex(0x59, 0x3C, 0x8F);
         static readonly Color Background = new Color(0.04f, 0.01f, 0.04f);
 
-        static TMP_FontAsset font;
+        internal static TMP_FontAsset font;
 
         [MenuItem("Tools/Intro VR/Créer la scène Intro")]
         static void BuildFromMenu() => Build(true);
@@ -119,13 +122,13 @@ namespace BrainVR.Intro.EditorTools
             // 1. Menu : logo + texte d'intro + bouton
             // =================================================================
             // Logo au-dessus, cadre (design d'Antoine) avec le texte, bouton en dessous
-            var menuCanvas = MakeCanvas("Canvas Menu", null, new Vector3(0f, 1.5f, 2.2f), 0f, new Vector2(1400f, 1000f), cam);
+            var menuCanvas = MakeCanvas("Canvas Menu", null, new Vector3(0f, 1.5f, 2.2f), 0f, new Vector2(1400f, 1050f), cam);
             menuCanvas.gameObject.AddComponent<TrackedDeviceGraphicRaycaster>();
-            Logo(menuCanvas, new Vector2(0f, 420f), 96);
+            Logo(menuCanvas, new Vector2(0f, 450f), 96);
             // Le bouton est DANS le cadre, sous le texte
-            const float menuFrameH = 760f;
+            const float menuFrameH = 780f;
             var menuFrame = Frame("Cadre - Bienvenue", menuCanvas, new Vector2(0f, -55f), new Vector2(1240f, menuFrameH));
-            FrameText(menuFrame, "Bienvenue dans votre cerveau !", IntroText, 170f);
+            FrameText(menuFrame, IntroTitle, IntroText, 170f);
             var startButton = SpriteButton("Bouton - Entrer dans la simulation", menuFrame, new Vector2(0f, -menuFrameH / 2f + FramePadding + 58f), buttonSprite,
                                            "Entrer dans la simulation");
 
@@ -149,7 +152,7 @@ namespace BrainVR.Intro.EditorTools
             // --- Déroulé ---
             var flowGo = new GameObject("Intro (deroule)");
             var flow = flowGo.AddComponent<IntroFlow>();
-            flow.brainSceneName = System.IO.Path.GetFileNameWithoutExtension(BrainScenePath);
+            flow.nextSceneName = System.IO.Path.GetFileNameWithoutExtension(HubScenePath);
             flow.menuPanel = menuCanvas.gameObject;
             flow.startButton = startButton;
             flow.loadingRoot = loadingRoot;
@@ -170,11 +173,14 @@ namespace BrainVR.Intro.EditorTools
             Debug.Log("[Intro] Scène créée : " + ScenePath + ". Play : Entrée = bouton du menu, puis n'importe quelle touche.");
         }
 
-        [MenuItem("Tools/Intro VR/Mettre Intro en premier dans le build")]
+        [MenuItem("Tools/Intro VR/Mettre Intro et Hub en premier dans le build")]
         public static void AddToBuild()
         {
-            var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
+            // Ordre : Intro → Hub (monde blanc) → scènes des organes (cerveau…)
+            var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath && s.path != HubScenePath).ToList();
             scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(HubScenePath) != null)
+                scenes.Insert(1, new EditorBuildSettingsScene(HubScenePath, true));
             if (!scenes.Any(s => s.path == BrainScenePath))
                 scenes.Add(new EditorBuildSettingsScene(BrainScenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
@@ -183,7 +189,7 @@ namespace BrainVR.Intro.EditorTools
         }
 
         // ---------------------------------------------------------------------
-        static Sprite ImportSprite(string path)
+        internal static Sprite ImportSprite(string path)
         {
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null)
@@ -202,7 +208,7 @@ namespace BrainVR.Intro.EditorTools
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        static RectTransform MakeCanvas(string name, Transform parent, Vector3 pos, float yaw, Vector2 size, Camera cam)
+        internal static RectTransform MakeCanvas(string name, Transform parent, Vector3 pos, float yaw, Vector2 size, Camera cam)
         {
             var go = new GameObject(name, typeof(RectTransform));
             var rt = (RectTransform)go.transform;
@@ -238,7 +244,7 @@ namespace BrainVR.Intro.EditorTools
         /// Cadre du design : fond sombre transparent, halo cyan, bordure cyan
         /// (même construction que le panneau de textes d'Antoine dans BrainGeneratorWindow).
         /// </summary>
-        static RectTransform Frame(string name, RectTransform parent, Vector2 pos, Vector2 size)
+        internal static RectTransform Frame(string name, RectTransform parent, Vector2 pos, Vector2 size)
         {
             var go = new GameObject(name, typeof(RectTransform));
             var rt = (RectTransform)go.transform;
@@ -280,7 +286,7 @@ namespace BrainVR.Intro.EditorTools
 
         /// <summary>Titre en gras + texte, alignés à gauche dans le cadre (comme la maquette). Retourne le texte.</summary>
         /// <param name="bottomReserve">place laissée libre en bas du cadre (ex. pour un bouton)</param>
-        static TextMeshProUGUI FrameText(RectTransform frame, string title, string body, float bottomReserve = 0f)
+        internal static TextMeshProUGUI FrameText(RectTransform frame, string title, string body, float bottomReserve = 0f)
         {
             var size = frame.sizeDelta;
             float w = size.x - 2f * FramePadding;
@@ -295,7 +301,7 @@ namespace BrainVR.Intro.EditorTools
             return b;
         }
 
-        static TextMeshProUGUI Label(string name, RectTransform parent, Vector2 pos, Vector2 size, string text, float fontSize,
+        internal static TextMeshProUGUI Label(string name, RectTransform parent, Vector2 pos, Vector2 size, string text, float fontSize,
                                     FontStyles style = FontStyles.Normal)
         {
             var go = new GameObject(name, typeof(RectTransform));
@@ -398,7 +404,7 @@ namespace BrainVR.Intro.EditorTools
             return go;
         }
 
-        static void EnsureFolder(string parent, string name)
+        internal static void EnsureFolder(string parent, string name)
         {
             if (!AssetDatabase.IsValidFolder(parent + "/" + name)) AssetDatabase.CreateFolder(parent, name);
         }

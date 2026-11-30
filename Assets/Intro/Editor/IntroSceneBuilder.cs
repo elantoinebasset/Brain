@@ -84,6 +84,7 @@ namespace BrainVR.Intro.EditorTools
             // --- XR Origin (même rig que la scène du cerveau) + sol invisible ---
             var rig = (GameObject)PrefabUtility.InstantiatePrefab(xrPrefab, scene);
             rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            DisableJump(rig);
             CreateFloor();
             var hands = AssetDatabase.LoadAssetAtPath<GameObject>(HandsPermissionsPrefab);
             if (hands != null) PrefabUtility.InstantiatePrefab(hands, scene);
@@ -172,6 +173,16 @@ namespace BrainVR.Intro.EditorTools
 
             Selection.activeGameObject = flowGo;
             Debug.Log("[Intro] Scène créée : " + ScenePath + ". Play : Entrée = bouton du menu, puis n'importe quelle touche.");
+        }
+
+        /// <summary>
+        /// Désactive le saut du XR Origin (comme dans la scène Cerveau) : dans le template il est sur le bouton A,
+        /// qui sert aussi à passer les textes.
+        /// </summary>
+        internal static void DisableJump(GameObject rig)
+        {
+            foreach (var mb in rig.GetComponentsInChildren<MonoBehaviour>(true))
+                if (mb != null && mb.GetType().Name == "JumpProvider") mb.gameObject.SetActive(false);
         }
 
         [MenuItem("Tools/Intro VR/Mettre Intro et MondeBlanc en premier dans le build")]

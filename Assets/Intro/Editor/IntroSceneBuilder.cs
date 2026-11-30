@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEditor;
@@ -14,7 +13,7 @@ namespace BrainVR.Intro.EditorTools
 {
     /// <summary>
     /// Tools > Intro VR > Créer la scène Intro :
-    /// crée Assets/Intro/Scenes/Intro.unity (XR Origin, panneaux, voix off, fondu, particules)
+    /// crée Assets/Intro/Scenes/Intro.unity (XR Origin, menu, écran de chargement, fondu, particules)
     /// et la place en premier dans la liste des scènes du build, avant la scène du cerveau.
     /// Ne modifie PAS la scène du cerveau (SampleScene).
     /// </summary>
@@ -22,44 +21,66 @@ namespace BrainVR.Intro.EditorTools
     {
         const string IntroDir = "Assets/Intro";
         const string ScenePath = IntroDir + "/Scenes/Intro.unity";
+        const string ButtonSpritePath = IntroDir + "/Sprites/Bouton_entrer.png";
+        const string ControllersSpritePath = IntroDir + "/Sprites/Manettes.png";
         const string BrainScenePath = "Assets/Scenes/SampleScene.unity";
         const string XrOriginPrefab = "Assets/VRTemplateAssets/Prefabs/Setup/Complete XR Origin Set Up Hands Variant.prefab";
         const string HandsPermissionsPrefab = "Assets/VRTemplateAssets/Prefabs/Setup/Hands Permissions Manager.prefab";
         const string FadeMaterialPath = "Assets/Brain/Materials/Flash_alerte.mat";
         const string DustMaterialPath = "Assets/Brain/Materials/Poussiere_neuronale.mat";
 
+        const string GameName = "Voyage au cœur du <color=#D60A3D>cerveau</color>";
+        const string IntroText =
+            "Grâce à cette expérience en réalité virtuelle, vous allez plonger au cœur de votre cerveau " +
+            "et découvrir comment le THC agit sur lui et perturbe son fonctionnement. " +
+            "Préparez-vous à vivre une immersion inédite pour comprendre les effets du cannabis de l'intérieur !";
+
+        // Cadre des panneaux : même construction que les panneaux de texte d'Antoine (BrainGeneratorWindow)
+        static readonly Color FrameCyan = new Color(0f, 0.83f, 1f);
+        static readonly Color FrameBackground = new Color(0f, 0f, 0f, 0.38f);
+        const float FramePadding = 70f;
+
         // Palette du doc
         static readonly Color Crimson = Hex(0xD6, 0x0A, 0x3D);
-        static readonly Color YellowGreen = Hex(0x76, 0xCE, 0x12);
         static readonly Color LemonLime = Hex(0xE2, 0xEF, 0x2E);
         static readonly Color RebeccaPurple = Hex(0x59, 0x3C, 0x8F);
         static readonly Color Background = new Color(0.04f, 0.01f, 0.04f);
-        static readonly Color PanelColor = new Color(0.06f, 0.02f, 0.06f, 0.88f);
 
         static TMP_FontAsset font;
 
         [MenuItem("Tools/Intro VR/Créer la scène Intro")]
-        public static void Build()
+        static void BuildFromMenu() => Build(true);
+
+        /// <param name="confirm">false = remplace la scène sans boîte de dialogue (utilisé par les outils)</param>
+        public static void Build(bool confirm)
         {
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null &&
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.LogError("[Intro] Quitte le mode Play avant de créer la scène Intro.");
+                return;
+            }
+            if (confirm && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if (confirm && AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null &&
                 !EditorUtility.DisplayDialog("Intro VR", "La scène Intro existe déjà. La recréer (elle sera remplacée) ?", "Recréer", "Annuler"))
                 return;
 
             var xrPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(XrOriginPrefab);
             if (xrPrefab == null)
             {
-                EditorUtility.DisplayDialog("Intro VR", "Prefab XR Origin introuvable :\n" + XrOriginPrefab, "OK");
+                Debug.LogError("[Intro] Prefab XR Origin introuvable : " + XrOriginPrefab);
                 return;
             }
 
             font = global::BrainVR.EditorTools.InterFontSetup.GetOrCreateDynamicInter();
+            var buttonSprite = ImportSprite(ButtonSpritePath);
+            var controllersSprite = ImportSprite(ControllersSpritePath);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // --- XR Origin (même rig que la scène du cerveau) ---
+            // --- XR Origin (même rig que la scène du cerveau) + sol invisible ---
             var rig = (GameObject)PrefabUtility.InstantiatePrefab(xrPrefab, scene);
             rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            CreateFloor();
             var hands = AssetDatabase.LoadAssetAtPath<GameObject>(HandsPermissionsPrefab);
             if (hands != null) PrefabUtility.InstantiatePrefab(hands, scene);
 
@@ -86,99 +107,58 @@ namespace BrainVR.Intro.EditorTools
             AddLight("Lumiere crimson", new Vector3(-3f, 3f, 4f), Crimson, 6f, 12f);
             AddLight("Lumiere violette", new Vector3(3f, 2f, 5f), RebeccaPurple, 6f, 12f);
 
-            // --- Particules « neurones / molécules » qui accélèrent à la transition ---
             var tunnel = CreateTunnel();
 
             // --- Fondu au noir (script ScreenFader d'Antoine) ---
-            var faderGo = new GameObject("Fondu ecran");
-            var fader = faderGo.AddComponent<ScreenFader>();
+            var fader = new GameObject("Fondu ecran").AddComponent<ScreenFader>();
             fader.fadeMaterial = AssetDatabase.LoadAssetAtPath<Material>(FadeMaterialPath);
             fader.fadeInDuration = 2f;
             if (fader.fadeMaterial == null) Debug.LogWarning("[Intro] Matériau " + FadeMaterialPath + " introuvable : pas de fondu.");
 
-            // --- Canvas VR ---
-            var canvasGo = new GameObject("Canvas Intro", typeof(RectTransform));
-            var canvasRt = (RectTransform)canvasGo.transform;
-            canvasRt.SetPositionAndRotation(new Vector3(0f, 1.5f, 2.2f), Quaternion.identity);
-            canvasRt.sizeDelta = new Vector2(1400f, 800f);
-            canvasRt.localScale = Vector3.one * 0.0012f;
-            var canvas = canvasGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.worldCamera = cam;
-            canvasGo.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 3f;
-            canvasGo.AddComponent<TrackedDeviceGraphicRaycaster>();
+            // =================================================================
+            // 1. Menu : logo + texte d'intro + bouton
+            // =================================================================
+            // Logo au-dessus, cadre (design d'Antoine) avec le texte, bouton en dessous
+            var menuCanvas = MakeCanvas("Canvas Menu", null, new Vector3(0f, 1.5f, 2.2f), 0f, new Vector2(1400f, 1000f), cam);
+            menuCanvas.gameObject.AddComponent<TrackedDeviceGraphicRaycaster>();
+            Logo(menuCanvas, new Vector2(0f, 420f), 96);
+            // Le bouton est DANS le cadre, sous le texte
+            const float menuFrameH = 760f;
+            var menuFrame = Frame("Cadre - Bienvenue", menuCanvas, new Vector2(0f, -55f), new Vector2(1240f, menuFrameH));
+            FrameText(menuFrame, "Bienvenue dans votre cerveau !", IntroText, 170f);
+            var startButton = SpriteButton("Bouton - Entrer dans la simulation", menuFrame, new Vector2(0f, -menuFrameH / 2f + FramePadding + 58f), buttonSprite,
+                                           "Entrer dans la simulation");
 
-            // 1. Titre
-            var titlePanel = Panel("Panneau - Titre", canvasRt, 0.75f);
-            var title = Label("Titre", titlePanel, new Vector2(0f, 150f), new Vector2(1300f, 220f), "Entrez dans la simulation", 110, FontStyles.Bold);
-            title.color = Color.white;
-            Label("Sous-titre", titlePanel, new Vector2(0f, 10f), new Vector2(1200f, 80f),
-                 "Un voyage au cœur du cerveau sous l'effet du THC", 44).color = new Color(1f, 1f, 1f, 0.75f);
-            var startButton = MakeButton("Bouton - Entrer", titlePanel, new Vector2(0f, -170f), new Vector2(560f, 130f), "Entrer", Crimson, Color.white);
+            // =================================================================
+            // 2. Écran de chargement : logo + schéma des manettes
+            // =================================================================
+            var loadingRoot = new GameObject("Ecran de chargement");
 
-            // 2. Narration (sous-titres de la voix off)
-            var narrationPanel = Panel("Panneau - Voix off", canvasRt, 0.88f);
-            var narrationGroup = narrationPanel.gameObject.AddComponent<CanvasGroup>();
-            narrationGroup.interactable = false;
-            narrationGroup.blocksRaycasts = false;
-            var lineTitle = Label("Titre phrase", narrationPanel, new Vector2(0f, 260f), new Vector2(1300f, 120f), "", 64, FontStyles.Bold);
-            lineTitle.color = LemonLime;
-            var lineText = Label("Texte phrase", narrationPanel, new Vector2(0f, -20f), new Vector2(1250f, 480f), "", 50);
-            lineText.alignment = TextAlignmentOptions.Center;
-            Label("Aide", narrationPanel, new Vector2(0f, -350f), new Vector2(1200f, 50f),
-                 "Bouton A : phrase suivante", 30).color = new Color(1f, 1f, 1f, 0.45f);
-
-            // 3. Règles
-            var rulesPanel = Panel("Panneau - Regles", canvasRt, 0.92f);
-            Label("Titre regles", rulesPanel, new Vector2(0f, 300f), new Vector2(1300f, 110f), "Règles de la simulation", 72, FontStyles.Bold).color = LemonLime;
-            var rulesText = Label("Texte regles", rulesPanel, new Vector2(0f, 20f), new Vector2(1240f, 430f), "", 40);
-            rulesText.alignment = TextAlignmentOptions.TopLeft;
-            var rulesButton = MakeButton("Bouton - Continuer", rulesPanel, new Vector2(0f, -310f), new Vector2(480f, 110f), "J'ai compris", YellowGreen, Color.black);
-
-            // 4. Choix de la quantité
-            var dosePanel = Panel("Panneau - Choix dose", canvasRt, 0.92f);
-            Label("Titre dose", dosePanel, new Vector2(0f, 300f), new Vector2(1300f, 110f), "Choisissez la quantité", 72, FontStyles.Bold).color = LemonLime;
-            Label("Info dose", dosePanel, new Vector2(0f, 200f), new Vector2(1250f, 80f),
-                 "Base : 1 joint ≈ 49 mg de THC", 40).color = new Color(1f, 1f, 1f, 0.8f);
-            var dose49 = MakeButton("Bouton - 49 mg", dosePanel, new Vector2(-320f, -10f), new Vector2(560f, 260f),
-                 "<size=140%><b>49 mg</b></size>\n1 joint", YellowGreen, Color.black);
-            var dose490 = MakeButton("Bouton - 490 mg", dosePanel, new Vector2(320f, -10f), new Vector2(560f, 260f),
-                 "<size=140%><b>490 mg</b></size>\n10 joints", Crimson, Color.white);
-            Label("Remarque dose", dosePanel, new Vector2(0f, -260f), new Vector2(1250f, 120f),
-                 "Avec 49 mg, vous pourrez augmenter la dose dans le cerveau jusqu'à 490 mg.\n" +
-                 "Avec 490 mg, vous vivez directement une exposition massive.", 32).color = new Color(1f, 1f, 1f, 0.6f);
+            // Logo, schéma des manettes (avec ses légendes), statut du chargement
+            var loadCanvas = MakeCanvas("Canvas Chargement", loadingRoot.transform, new Vector3(0f, 1.5f, 2.2f), 0f, new Vector2(1900f, 1200f), cam);
+            Logo(loadCanvas, new Vector2(0f, 530f), 96);
+            // Le cadre entoure tout le schéma des manettes
+            var controllersFrame = Frame("Cadre - Manettes", loadCanvas, new Vector2(0f, 0f), new Vector2(1760f, 860f));
+            var controllers = UiImage("Manettes", controllersFrame, Vector2.zero, new Vector2(1760f - 2f * FramePadding, 860f - 2f * FramePadding));
+            controllers.sprite = controllersSprite;
+            controllers.preserveAspect = true;
+            if (controllersSprite == null) controllers.enabled = false;
+            var status = Label("Statut chargement", loadCanvas, new Vector2(0f, -520f), new Vector2(1300f, 90f), "Chargement… 0 %", 46, FontStyles.Bold);
+            status.color = Color.white;
 
             // --- Déroulé ---
             var flowGo = new GameObject("Intro (deroule)");
-            var voice = flowGo.AddComponent<AudioSource>();
-            voice.playOnAwake = false;
-            voice.spatialBlend = 0f;
-            var seq = flowGo.AddComponent<IntroSequencer>();
-            seq.titleField = lineTitle;
-            seq.textField = lineText;
-            seq.group = narrationGroup;
-            seq.voiceSource = voice;
-
             var flow = flowGo.AddComponent<IntroFlow>();
             flow.brainSceneName = System.IO.Path.GetFileNameWithoutExtension(BrainScenePath);
-            flow.titlePanel = titlePanel.gameObject;
-            flow.narrationPanel = narrationPanel.gameObject;
-            flow.rulesPanel = rulesPanel.gameObject;
-            flow.dosePanel = dosePanel.gameObject;
+            flow.menuPanel = menuCanvas.gameObject;
             flow.startButton = startButton;
-            flow.rulesContinueButton = rulesButton;
-            flow.dose49Button = dose49;
-            flow.dose490Button = dose490;
-            flow.rulesText = rulesText;
-            rulesText.text = flow.rules;
-            flow.sequencer = seq;
+            flow.loadingRoot = loadingRoot;
+            flow.loadingStatus = status;
             flow.fader = fader;
             flow.tunnel = tunnel;
 
-            // Seul l'écran titre est visible au départ
-            narrationPanel.gameObject.SetActive(false);
-            rulesPanel.gameObject.SetActive(false);
-            dosePanel.gameObject.SetActive(false);
+            // Seul le menu est visible au départ
+            loadingRoot.SetActive(false);
 
             // --- Sauvegarde + liste des scènes du build ---
             EnsureFolder("Assets", "Intro");
@@ -187,7 +167,7 @@ namespace BrainVR.Intro.EditorTools
             AddToBuild();
 
             Selection.activeGameObject = flowGo;
-            Debug.Log("[Intro] Scène créée : " + ScenePath + ". Lance Play : Entrée = suivant, 1 / 2 = dose, Espace = phrase suivante.");
+            Debug.Log("[Intro] Scène créée : " + ScenePath + ". Play : Entrée = bouton du menu, puis n'importe quelle touche.");
         }
 
         [MenuItem("Tools/Intro VR/Mettre Intro en premier dans le build")]
@@ -198,28 +178,121 @@ namespace BrainVR.Intro.EditorTools
             if (!scenes.Any(s => s.path == BrainScenePath))
                 scenes.Add(new EditorBuildSettingsScene(BrainScenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
+            AssetDatabase.SaveAssets(); // écrit ProjectSettings/EditorBuildSettings.asset sur le disque
             Debug.Log("[Intro] Ordre du build : " + string.Join(" → ", scenes.Select(s => System.IO.Path.GetFileNameWithoutExtension(s.path))));
         }
 
         // ---------------------------------------------------------------------
-        static RectTransform Panel(string name, RectTransform parent, float alpha)
+        static Sprite ImportSprite(string path)
+        {
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null)
+            {
+                Debug.LogWarning("[Intro] Image introuvable : " + path);
+                return null;
+            }
+            if (importer.textureType != TextureImporterType.Sprite || importer.mipmapEnabled)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.mipmapEnabled = false;
+                importer.alphaIsTransparency = true;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        static RectTransform MakeCanvas(string name, Transform parent, Vector3 pos, float yaw, Vector2 size, Camera cam)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rt = (RectTransform)go.transform;
+            if (parent) rt.SetParent(parent, false);
+            rt.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            rt.sizeDelta = size;
+            rt.localScale = Vector3.one * 0.0012f;
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.worldCamera = cam;
+            go.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 3f;
+            return rt;
+        }
+
+        /// <summary>Nom du jeu. Remplacer par une image du logo quand elle existe (composant Image sur « Logo »).</summary>
+        static void Logo(RectTransform parent, Vector2 pos, float size)
+        {
+            var t = Label("Logo", parent, pos, new Vector2(1300f, 130f), GameName, size, FontStyles.Bold);
+            t.color = Color.white;
+            SingleLine(t);
+        }
+
+        /// <summary>Une seule ligne : la taille diminue automatiquement si le texte est trop long.</summary>
+        static void SingleLine(TMP_Text t)
+        {
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.enableAutoSizing = true;
+            t.fontSizeMax = t.fontSize;
+            t.fontSizeMin = t.fontSize * 0.5f;
+        }
+
+        /// <summary>
+        /// Cadre du design : fond sombre transparent, halo cyan, bordure cyan
+        /// (même construction que le panneau de textes d'Antoine dans BrainGeneratorWindow).
+        /// </summary>
+        static RectTransform Frame(string name, RectTransform parent, Vector2 pos, Vector2 size)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(parent, false);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            var bg = UiImage("Fond", rt, Vector2.zero, size);
+            bg.color = FrameBackground;
+            FrameBorder(rt, "Halo", size, 30f, new Color(FrameCyan.r, FrameCyan.g, FrameCyan.b, 0.28f));
+            FrameBorder(rt, "Halo fin", size, 20f, new Color(FrameCyan.r, FrameCyan.g, FrameCyan.b, 0.45f));
+            FrameBorder(rt, "Bordure", size, 11f, FrameCyan);
+            return rt;
+        }
+
+        static void FrameBorder(RectTransform parent, string name, Vector2 size, float thickness, Color c)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(parent, false);
+            rt.sizeDelta = size;
+            float hw = size.x / 2f, hh = size.y / 2f, t = thickness / 2f;
+            UiImage("Haut", rt, new Vector2(0f, hh - t), new Vector2(size.x, thickness)).color = c;
+            UiImage("Bas", rt, new Vector2(0f, -hh + t), new Vector2(size.x, thickness)).color = c;
+            UiImage("Gauche", rt, new Vector2(-hw + t, 0f), new Vector2(thickness, size.y - 2f * thickness)).color = c;
+            UiImage("Droite", rt, new Vector2(hw - t, 0f), new Vector2(thickness, size.y - 2f * thickness)).color = c;
+        }
+
+        static Image UiImage(string name, RectTransform parent, Vector2 pos, Vector2 size)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             var rt = (RectTransform)go.transform;
             rt.SetParent(parent, false);
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
             var img = go.GetComponent<Image>();
-            var c = PanelColor;
-            c.a = alpha;
-            img.color = c;
-            // Liseré crimson autour du panneau
-            var outline = go.AddComponent<Outline>();
-            outline.effectColor = new Color(Crimson.r, Crimson.g, Crimson.b, 0.9f);
-            outline.effectDistance = new Vector2(5f, -5f);
-            return rt;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        /// <summary>Titre en gras + texte, alignés à gauche dans le cadre (comme la maquette). Retourne le texte.</summary>
+        /// <param name="bottomReserve">place laissée libre en bas du cadre (ex. pour un bouton)</param>
+        static TextMeshProUGUI FrameText(RectTransform frame, string title, string body, float bottomReserve = 0f)
+        {
+            var size = frame.sizeDelta;
+            float w = size.x - 2f * FramePadding;
+            float top = size.y / 2f - FramePadding + 15f;
+            var t = Label("Titre", frame, new Vector2(0f, top - 45f), new Vector2(w, 90f), title, 60, FontStyles.Bold);
+            t.alignment = TextAlignmentOptions.Left;
+            SingleLine(t);
+            float bodyTop = top - 120f, bodyBottom = -size.y / 2f + FramePadding - 15f + bottomReserve;
+            var b = Label("Texte", frame, new Vector2(0f, (bodyTop + bodyBottom) / 2f), new Vector2(w, bodyTop - bodyBottom), body, 44);
+            b.alignment = TextAlignmentOptions.TopLeft;
+            b.richText = true;
+            return b;
         }
 
         static TextMeshProUGUI Label(string name, RectTransform parent, Vector2 pos, Vector2 size, string text, float fontSize,
@@ -242,25 +315,30 @@ namespace BrainVR.Intro.EditorTools
             return t;
         }
 
-        static Button MakeButton(string name, RectTransform parent, Vector2 pos, Vector2 size, string label, Color color, Color textColor)
+        /// <summary>Bouton du design (fond cyan + icône main, Assets/Intro/Sprites/Bouton_entrer.png) avec le texte à droite de l'icône.</summary>
+        static Button SpriteButton(string name, RectTransform parent, Vector2 pos, Sprite sprite, string label)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             var rt = (RectTransform)go.transform;
             rt.SetParent(parent, false);
             rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
+            rt.sizeDelta = new Vector2(804f, 116f);
             var img = go.GetComponent<Image>();
-            img.color = Color.white;
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.color = sprite != null ? Color.white : new Color(0f, 0.82f, 1f);
             var b = go.GetComponent<Button>();
             var cb = b.colors;
-            cb.normalColor = color;
-            cb.highlightedColor = Color.Lerp(color, Color.white, 0.35f);
-            cb.pressedColor = Color.Lerp(color, LemonLime, 0.6f);
-            cb.selectedColor = color;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(0.85f, 1f, 1f);
+            cb.pressedColor = new Color(0.7f, 0.85f, 0.9f);
+            cb.selectedColor = Color.white;
             cb.fadeDuration = 0.08f;
             b.colors = cb;
-            var t = Label("Texte", rt, Vector2.zero, size - new Vector2(30f, 20f), label, 50, FontStyles.Bold);
-            t.color = textColor;
+            // L'icône occupe ~140 px à gauche : le texte est centré dans le reste du bouton
+            var t = Label("Texte", rt, new Vector2(68f, 0f), new Vector2(620f, 90f), label, 54, FontStyles.Bold);
+            t.color = Color.black;
+            SingleLine(t);
             return b;
         }
 
@@ -305,6 +383,19 @@ namespace BrainVR.Intro.EditorTools
             r.receiveShadows = false;
             ps.Play();
             return ps;
+        }
+
+        /// <summary>
+        /// Sol invisible : le XR Origin a un CharacterController avec gravité,
+        /// sans sol le joueur tombe dans le vide dès le lancement (écran noir).
+        /// </summary>
+        public static GameObject CreateFloor()
+        {
+            var go = new GameObject("Sol (invisible)");
+            go.transform.position = new Vector3(0f, -0.05f, 0f);
+            var box = go.AddComponent<BoxCollider>();
+            box.size = new Vector3(30f, 0.1f, 30f);
+            return go;
         }
 
         static void EnsureFolder(string parent, string name)

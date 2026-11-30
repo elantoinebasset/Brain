@@ -1,7 +1,9 @@
+using System;
 using System.Collections;
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Utilities;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -9,148 +11,131 @@ namespace BrainVR.Intro
 {
     /// <summary>
     /// Déroulé de la scène Intro :
-    /// 1. Écran titre « Entrez dans la simulation »
-    /// 2. Voix off d'introduction (le cerveau, le THC)
-    /// 3. Explication des règles
-    /// 4. Choix de la quantité (1 joint = 49 mg / 10 joints = 490 mg)
-    /// 5. « Plongez au cœur de notre centre de contrôle… » puis transition (fondu + accélération des particules)
-    ///    et chargement de la scène du cerveau.
-    /// Test sans casque (vue Game) : Entrée = bouton du panneau affiché, 1 / 2 = choix de dose, Espace = phrase suivante.
+    /// 1. Menu : logo (nom du jeu) + petit texte d'intro + bouton « Entrer dans la simulation ».
+    /// 2. Écran de chargement : logo au centre, explication des commandes de chaque côté du joueur.
+    ///    La scène du cerveau se charge en arrière-plan ; une fois prête :
+    ///    « Appuyez sur n'importe quel bouton pour continuer ».
+    /// 3. Fondu au noir puis activation de la scène du cerveau.
+    /// Test sans casque (vue Game) : Entrée = bouton du menu, puis n'importe quelle touche.
     /// </summary>
     public class IntroFlow : MonoBehaviour
     {
-        enum Step { Titre, Narration, Regles, Choix, Transition }
+        enum Step { Menu, Chargement, Pret, Transition }
 
         [Header("Scène suivante")]
         [Tooltip("Nom de la scène du cerveau (doit être dans File > Build Profiles > Scene List)")]
         public string brainSceneName = "SampleScene";
 
-        [Header("Panneaux")]
-        public GameObject titlePanel;
-        public GameObject narrationPanel;
-        public GameObject rulesPanel;
-        public GameObject dosePanel;
-
-        [Header("Boutons")]
+        [Header("Menu")]
+        public GameObject menuPanel;
         public Button startButton;
-        public Button rulesContinueButton;
-        public Button dose49Button;
-        public Button dose490Button;
 
-        [Header("Textes")]
-        public TMP_Text rulesText;
-        [TextArea(6, 14)]
-        public string rules =
-            "<b>Comment ça marche ?</b>\n\n" +
-            "• <b>Gâchette</b> (index) : appuyer sur les boutons et sur le bloc « Consommer ».\n" +
-            "• <b>Joystick gauche</b> : se déplacer.  <b>Joystick droit</b> : tourner.\n" +
-            "• <b>Bouton A</b> : passer au texte suivant.  <b>Bouton B</b> : cacher les textes.\n" +
-            "• Regardez autour de vous : les neurones, les connexions et les signaux réagissent au THC.\n\n" +
-            "Vous pouvez retirer le casque à tout moment si vous ne vous sentez pas bien.";
-
-        [Header("Voix off")]
-        public IntroSequencer sequencer;
-        [Tooltip("Lu après l'écran titre")]
-        public List<IntroLine> introLines = DefaultIntroLines();
-        [Tooltip("Lu après le choix de dose, juste avant la transition. {dose} = mg, {joints} = « 1 joint » / « 10 joints »")]
-        public List<IntroLine> transitionLines = DefaultTransitionLines();
+        [Header("Écran de chargement")]
+        [Tooltip("Logo + panneaux de commandes gauche / droite")]
+        public GameObject loadingRoot;
+        public TMP_Text loadingStatus;
+        [Tooltip("Durée minimale de l'écran de chargement (s), pour laisser le temps de lire les commandes")]
+        public float minLoadingTime = 4f;
+        public string loadingMessage = "Chargement… {0} %";
+        public string readyMessage = "Appuyez sur n'importe quel bouton pour continuer";
 
         [Header("Transition")]
         [Tooltip("Fondu au noir (script ScreenFader d'Antoine). Vide = recherché dans la scène")]
         public ScreenFader fader;
-        public float fadeOutDuration = 2f;
+        public float fadeDuration = 0.6f;
+        public float fadeOutDuration = 1.5f;
         [Tooltip("Particules qui accélèrent pendant la transition (effet « plongée »)")]
         public ParticleSystem tunnel;
         public float tunnelMaxSpeed = 8f;
         public AudioSource transitionSound;
 
         Step step;
-        bool loading;
+        AsyncOperation op;
+        IDisposable anyButton;
 
         void Start()
         {
             if (fader == null) fader = FindFirstObjectByType<ScreenFader>();
             if (startButton) startButton.onClick.AddListener(OnStart);
-            if (rulesContinueButton) rulesContinueButton.onClick.AddListener(OnRulesContinue);
-            if (dose49Button) dose49Button.onClick.AddListener(() => OnDose(DoseChoice.UnJoint));
-            if (dose490Button) dose490Button.onClick.AddListener(() => OnDose(DoseChoice.DixJoints));
-            if (rulesText) rulesText.text = rules;
-            SimulationSettings.Clear();
-            Show(Step.Titre);
+            Show(Step.Menu);
         }
+
+        void OnDestroy() => anyButton?.Dispose();
 
         void Update()
         {
 #if UNITY_EDITOR
-            var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (kb == null) return;
-            if (kb.enterKey.wasPressedThisFrame)
-            {
-                if (step == Step.Titre) OnStart();
-                else if (step == Step.Regles) OnRulesContinue();
-            }
-            if (step == Step.Choix)
-            {
-                if (kb.digit1Key.wasPressedThisFrame) OnDose(DoseChoice.UnJoint);
-                if (kb.digit2Key.wasPressedThisFrame) OnDose(DoseChoice.DixJoints);
-            }
+            var kb = Keyboard.current;
+            if (kb != null && step == Step.Menu && kb.enterKey.wasPressedThisFrame) OnStart();
 #endif
+            if (step == Step.Pret && loadingStatus)
+            {
+                // Le message « appuyez » pulse doucement
+                var c = loadingStatus.color;
+                c.a = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.time * 2.2f));
+                loadingStatus.color = c;
+            }
         }
 
         void Show(Step s)
         {
             step = s;
-            if (titlePanel) titlePanel.SetActive(s == Step.Titre);
-            if (narrationPanel) narrationPanel.SetActive(s == Step.Narration || s == Step.Transition);
-            if (rulesPanel) rulesPanel.SetActive(s == Step.Regles);
-            if (dosePanel) dosePanel.SetActive(s == Step.Choix);
+            if (menuPanel) menuPanel.SetActive(s == Step.Menu);
+            if (loadingRoot) loadingRoot.SetActive(s != Step.Menu);
         }
 
         // ---------------------------------------------------------------------
-        [ContextMenu("1 · Entrer dans la simulation")]
+        [ContextMenu("Entrer dans la simulation")]
         public void OnStart()
         {
-            if (step != Step.Titre) return;
-            Show(Step.Narration);
-            if (sequencer != null && introLines.Count > 0) sequencer.Play(introLines, () => Show(Step.Regles));
-            else Show(Step.Regles);
+            if (step != Step.Menu) return;
+            StartCoroutine(Loading());
         }
 
-        [ContextMenu("2 · Règles lues")]
-        public void OnRulesContinue()
+        IEnumerator Loading()
         {
-            if (step != Step.Regles) return;
-            Show(Step.Choix);
-        }
+            step = Step.Chargement;
 
-        public void OnDose(DoseChoice choice)
-        {
-            if (step != Step.Choix) return;
-            SimulationSettings.SetChoice(choice);
-            Show(Step.Transition);
-            var lines = Formatted(transitionLines);
-            if (sequencer != null && lines.Count > 0) sequencer.Play(lines, () => StartCoroutine(LoadBrain()));
-            else StartCoroutine(LoadBrain());
-        }
+            // Petit fondu entre le menu et l'écran de chargement
+            if (fader) { fader.FadeOut(fadeDuration); yield return new WaitForSeconds(fadeDuration); }
+            Show(Step.Chargement);
+            if (fader) fader.FadeIn(fadeDuration);
 
-        [ContextMenu("3 · Choisir 1 joint (49 mg)")] void Choose49() => OnDose(DoseChoice.UnJoint);
-        [ContextMenu("3 · Choisir 10 joints (490 mg)")] void Choose490() => OnDose(DoseChoice.DixJoints);
-
-        // ---------------------------------------------------------------------
-        IEnumerator LoadBrain()
-        {
-            if (loading) yield break;
-            loading = true;
-
-            var op = SceneManager.LoadSceneAsync(brainSceneName);
+            op = SceneManager.LoadSceneAsync(brainSceneName);
             if (op == null)
             {
                 Debug.LogError($"[Intro] Scène « {brainSceneName} » introuvable : ajoute-la dans File > Build Profiles > Scene List.");
-                loading = false;
                 yield break;
             }
             op.allowSceneActivation = false;
 
+            float t = 0f;
+            while (op.progress < 0.9f || t < minLoadingTime)
+            {
+                t += Time.deltaTime;
+                // Progression affichée : la plus lente entre le chargement réel et le temps minimum
+                float p = Mathf.Min(op.progress / 0.9f, t / minLoadingTime);
+                if (loadingStatus) loadingStatus.text = string.Format(loadingMessage, Mathf.RoundToInt(p * 100f));
+                yield return null;
+            }
+
+            step = Step.Pret;
+            if (loadingStatus) loadingStatus.text = readyMessage;
+            Debug.Log("[Intro] Scène du cerveau chargée : en attente d'un bouton.");
+            // N'importe quel bouton : manettes (A, B, X, Y, gâchettes, grip, joysticks cliqués), clavier, souris
+            anyButton = InputSystem.onAnyButtonPress.CallOnce(_ => Continue());
+        }
+
+        [ContextMenu("Continuer (n'importe quel bouton)")]
+        public void Continue()
+        {
+            if (step != Step.Pret) return;
+            StartCoroutine(EnterBrain());
+        }
+
+        IEnumerator EnterBrain()
+        {
+            step = Step.Transition;
             if (transitionSound) transitionSound.Play();
             if (fader) fader.FadeOut(fadeOutDuration);
 
@@ -166,79 +151,8 @@ namespace BrainVR.Intro
                 }
                 yield return null;
             }
-
-            // Attend la fin du chargement (90 %), puis active la scène. Le ScreenFader du cerveau rouvre au noir.
-            while (op.progress < 0.9f) yield return null;
+            // Le ScreenFader de la scène du cerveau rouvre au noir.
             op.allowSceneActivation = true;
         }
-
-        static List<IntroLine> Formatted(List<IntroLine> src)
-        {
-            string dose = SimulationSettings.DoseStepMg.ToString("0");
-            int j = SimulationSettings.Joints;
-            string joints = j + (j > 1 ? " joints" : " joint");
-            var list = new List<IntroLine>();
-            foreach (var l in src)
-                list.Add(new IntroLine
-                {
-                    title = (l.title ?? "").Replace("{dose}", dose).Replace("{joints}", joints),
-                    text = (l.text ?? "").Replace("{dose}", dose).Replace("{joints}", joints),
-                    voice = l.voice,
-                    cue = l.cue,
-                    pauseAfter = l.pauseAfter
-                });
-            return list;
-        }
-
-        // ---------------------------------------------------------------------
-        public static List<IntroLine> DefaultIntroLines() => new List<IntroLine>
-        {
-            new IntroLine
-            {
-                title = "Le cerveau",
-                text = "Le cerveau est un organe essentiel du **système nerveux central**, situé dans la boîte crânienne. " +
-                       "Il est composé de milliards de **neurones** qui communiquent entre eux grâce à des signaux électriques et chimiques.",
-                cue = "intro_cerveau"
-            },
-            new IntroLine
-            {
-                text = "Divisé en plusieurs parties, dont les principales sont le **cerveau**, le **cervelet** et le **tronc cérébral**, " +
-                       "il assure le contrôle des mouvements volontaires, la mémoire, le langage, les émotions, les sensations " +
-                       "et les fonctions vitales comme la respiration et le rythme cardiaque."
-            },
-            new IntroLine
-            {
-                text = "Il reçoit, analyse et transmet les informations provenant du corps et de l'environnement."
-            },
-            new IntroLine
-            {
-                title = "Le THC",
-                text = "Vous allez désormais consommer une certaine quantité de **cannabis**. " +
-                       "Celui-ci contient une molécule psychoactive appelée **THC**, ou tétrahydrocannabinol.",
-                cue = "intro_thc"
-            },
-            new IntroLine
-            {
-                text = "**49 mg** de THC correspondent à environ **un joint**. **490 mg** correspondent à **10 joints**.",
-                pauseAfter = 1.5f
-            },
-        };
-
-        public static List<IntroLine> DefaultTransitionLines() => new List<IntroLine>
-        {
-            new IntroLine
-            {
-                text = "Dose choisie : **{dose} mg de THC** ({joints}).\n" +
-                       "Dans le cerveau, appuyez sur le bloc **« Consommer »** pour commencer.",
-                cue = "dose_choisie"
-            },
-            new IntroLine
-            {
-                title = "Plongez au cœur de notre centre de contrôle…",
-                text = "",
-                cue = "transition",
-                pauseAfter = 0.5f
-            },
-        };
     }
 }

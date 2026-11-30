@@ -13,9 +13,9 @@ namespace BrainVR.Intro.EditorTools
 {
     /// <summary>
     /// Tools > Intro VR > Créer la scène Intro : Assets/Intro/Scenes/Intro.unity (menu, écran de chargement).
-    /// Tools > Intro VR > Créer la scène Hub : Assets/Intro/Scenes/Hub.unity (monde blanc, tableaux Cœur / Cerveau / Yeux)
+    /// Tools > Intro VR > Créer la scène MondeBlanc : Assets/Intro/Scenes/MondeBlanc.unity (tableaux Cœur / Cerveau / Yeux)
     /// — voir HubSceneBuilder.cs.
-    /// Ordre du build : Intro → Hub → SampleScene. Ne modifie PAS la scène du cerveau (SampleScene).
+    /// Ordre du build : Intro → MondeBlanc → Cerveau. Ne modifie PAS la scène du cerveau (Cerveau).
     /// </summary>
     public static class IntroSceneBuilder
     {
@@ -23,8 +23,8 @@ namespace BrainVR.Intro.EditorTools
         const string ScenePath = IntroDir + "/Scenes/Intro.unity";
         const string ButtonSpritePath = IntroDir + "/Sprites/Bouton_entrer.png";
         const string ControllersSpritePath = IntroDir + "/Sprites/Manettes.png";
-        const string BrainScenePath = "Assets/Scenes/SampleScene.unity";
-        internal const string HubScenePath = IntroDir + "/Scenes/Hub.unity";
+        const string BrainScenePath = "Assets/Scenes/Cerveau.unity";
+        internal const string HubScenePath = IntroDir + "/Scenes/MondeBlanc.unity";
         internal const string XrOriginPrefab = "Assets/VRTemplateAssets/Prefabs/Setup/Complete XR Origin Set Up Hands Variant.prefab";
         internal const string HandsPermissionsPrefab = "Assets/VRTemplateAssets/Prefabs/Setup/Hands Permissions Manager.prefab";
         internal const string FadeMaterialPath = "Assets/Brain/Materials/Flash_alerte.mat";
@@ -173,10 +173,10 @@ namespace BrainVR.Intro.EditorTools
             Debug.Log("[Intro] Scène créée : " + ScenePath + ". Play : Entrée = bouton du menu, puis n'importe quelle touche.");
         }
 
-        [MenuItem("Tools/Intro VR/Mettre Intro et Hub en premier dans le build")]
+        [MenuItem("Tools/Intro VR/Mettre Intro et MondeBlanc en premier dans le build")]
         public static void AddToBuild()
         {
-            // Ordre : Intro → Hub (monde blanc) → scènes des organes (cerveau…)
+            // Ordre : Intro → MondeBlanc → scènes des organes (Cerveau, plus tard Coeur, Yeux)
             var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath && s.path != HubScenePath).ToList();
             scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(HubScenePath) != null)

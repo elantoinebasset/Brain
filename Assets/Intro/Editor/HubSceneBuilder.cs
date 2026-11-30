@@ -13,8 +13,8 @@ using B = BrainVR.Intro.EditorTools.IntroSceneBuilder;
 namespace BrainVR.Intro.EditorTools
 {
     /// <summary>
-    /// Tools > Intro VR > Créer la scène Hub (monde blanc) :
-    /// crée Assets/Intro/Scenes/Hub.unity — monde blanc minimaliste avec les trois tableaux
+    /// Tools > Intro VR > Créer la scène MondeBlanc :
+    /// crée Assets/Intro/Scenes/MondeBlanc.unity — monde blanc minimaliste avec les trois tableaux
     /// du modèle Assets/Intro/Models/Scene_menu.fbx (Cœur, Cerveau, Yeux) au centre.
     /// Chaque tableau reçoit un collider + XR Simple Interactable ; HubSelector charge la scène choisie.
     /// Pas de consigne dans la scène : tout est expliqué avant, dans l'Intro (bienvenue + manettes).
@@ -38,11 +38,11 @@ namespace BrainVR.Intro.EditorTools
         static readonly ThemeDef[] Themes =
         {
             new ThemeDef { objectName = "Painting.002", displayName = "Cœur",    sceneName = "Coeur" },
-            new ThemeDef { objectName = "Painting",     displayName = "Cerveau", sceneName = "SampleScene" },
+            new ThemeDef { objectName = "Painting",     displayName = "Cerveau", sceneName = "Cerveau" },
             new ThemeDef { objectName = "Painting.001", displayName = "Yeux",    sceneName = "Yeux" },
         };
 
-        [MenuItem("Tools/Intro VR/Créer la scène Hub (monde blanc)")]
+        [MenuItem("Tools/Intro VR/Créer la scène MondeBlanc")]
         static void BuildFromMenu() => Build(true);
 
         /// <param name="confirm">false = remplace la scène sans boîte de dialogue (utilisé par les outils)</param>
@@ -50,12 +50,12 @@ namespace BrainVR.Intro.EditorTools
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
-                Debug.LogError("[Hub] Quitte le mode Play avant de créer la scène Hub.");
+                Debug.LogError("[Hub] Quitte le mode Play avant de créer la scène MondeBlanc.");
                 return;
             }
             if (confirm && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             if (confirm && AssetDatabase.LoadAssetAtPath<SceneAsset>(B.HubScenePath) != null &&
-                !EditorUtility.DisplayDialog("Hub VR", "La scène Hub existe déjà. La recréer (elle sera remplacée) ?", "Recréer", "Annuler"))
+                !EditorUtility.DisplayDialog("Intro VR", "La scène MondeBlanc existe déjà. La recréer (elle sera remplacée) ?", "Recréer", "Annuler"))
                 return;
 
             var xrPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(B.XrOriginPrefab);

@@ -26,7 +26,7 @@ namespace BrainVR.Intro
         [Header("Scène suivante")]
         [Tooltip("Nom de la scène chargée après l'intro : le monde blanc (doit être dans File > Build Profiles > Scene List)")]
         [FormerlySerializedAs("brainSceneName")]
-        public string nextSceneName = "Hub";
+        public string nextSceneName = "MondeBlanc";
 
         [Header("Menu")]
         public GameObject menuPanel;

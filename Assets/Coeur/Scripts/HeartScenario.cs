@@ -41,8 +41,6 @@ namespace BrainVR.Coeur
         public HeartBeat beat;
         [Tooltip("Collider du cœur (les molécules se fixent à sa surface)")]
         public Collider heartCollider;
-        [Tooltip("Récepteurs CB1 sur la paroi du cœur : les molécules s'y fixent en priorité")]
-        public HeartInterior interior;
 
         [Header("Textes 49 mg (1re prise)")]
         public List<TextGroup> groups = new List<TextGroup>();
@@ -65,7 +63,8 @@ namespace BrainVR.Coeur
         public float moleculeSpeed = 2.5f;
         public int moleculesPerDose = 14;
         public int floodMolecules = 60;
-        public int maxAttached = 140;
+        [Tooltip("Temps pendant lequel une molécule s'enfonce dans la paroi avant de disparaître (s)")]
+        public float absorbDuration = 0.9f;
 
         [Header("Fin")]
         [Tooltip("Scène chargée à la fin (vide = on reste dans le cœur)")]
@@ -74,7 +73,6 @@ namespace BrainVR.Coeur
         public float returnDelay = 12f;
 
         bool sequencePlayed, sequenceRunning, maxPlayed;
-        readonly List<Transform> attached = new List<Transform>();
 
         void Start()
         {
@@ -219,18 +217,15 @@ namespace BrainVR.Coeur
         // Molécules de THC : partent de devant le joueur, volent jusqu'au cœur et s'y fixent
         IEnumerator LaunchMolecules(int count, float interval = 0.12f)
         {
-            if (moleculeMaterial == null || (heartCollider == null && interior == null)) yield break;
+            if (moleculeMaterial == null || heartCollider == null) yield break;
             var cam = Camera.main;
             for (int i = 0; i < count; i++)
             {
                 Vector3 from = cam ? cam.transform.position + cam.transform.forward * 0.8f + UnityEngine.Random.insideUnitSphere * 0.4f
                                    : heartCollider.bounds.center + Vector3.back * 6f;
-                // Même effet dedans et dehors : d'abord sur un récepteur CB1 libre, sinon ailleurs sur la paroi
-                var receptor = interior != null ? interior.PickFreeReceptor() : null;
-                if (receptor != null)
-                    StartCoroutine(Fly(from, receptor.transform.position, Vector3.zero, receptor));
-                else if (TrySurfacePoint(out var point, out var normal))
-                    StartCoroutine(Fly(from, point, Vector3.zero));
+                // Même effet dedans et dehors : la molécule rejoint la paroi du cœur
+                if (TrySurfacePoint(out var point, out var normal))
+                    StartCoroutine(Fly(from, point, normal));
                 if (i % 3 == 0) BrainAudio.Play(BrainSfx.MoleculeLaunch, 0.5f);
                 yield return new WaitForSeconds(interval);
             }
@@ -255,7 +250,7 @@ namespace BrainVR.Coeur
             return false;
         }
 
-        IEnumerator Fly(Vector3 from, Vector3 to, Vector3 normal, Renderer receptor = null)
+        IEnumerator Fly(Vector3 from, Vector3 to, Vector3 normal)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = "Molecule THC";
@@ -276,18 +271,20 @@ namespace BrainVR.Coeur
                 go.transform.position = Vector3.Lerp(Vector3.Lerp(from, mid, u), Vector3.Lerp(mid, to, u), u);
                 yield return null;
             }
-            // Fixée sur la paroi (moitié dedans, moitié dehors : visible des deux côtés) ; elle bat avec le cœur
-            go.transform.position = to + normal * moleculeSize * 0.3f;
-            go.transform.SetParent(receptor != null ? receptor.transform : heartCollider.transform, true);
-            if (receptor != null && interior != null) interior.Bind(receptor);
+            // Elle s'enfonce dans la paroi (elle bat avec le cœur) puis disparaît : le THC passe dans le muscle cardiaque
+            go.transform.SetParent(heartCollider.transform, true);
             Destroy(trail);
             if (UnityEngine.Random.value < 0.3f) BrainAudio.PlayAt(BrainSfx.MoleculeBind, to, 0.5f);
-            attached.Add(go.transform);
-            if (attached.Count > maxAttached)
+            var startScale = go.transform.localScale;
+            var startLocal = go.transform.localPosition;
+            var inward = heartCollider.transform.InverseTransformDirection(-normal) * (moleculeSize / Mathf.Max(0.0001f, heartCollider.transform.lossyScale.x));
+            for (float t = 0f; t < 1f; t += Time.deltaTime / Mathf.Max(0.05f, absorbDuration))
             {
-                if (attached[0]) Destroy(attached[0].gameObject);
-                attached.RemoveAt(0);
+                go.transform.localScale = startScale * (1f - t);
+                go.transform.localPosition = startLocal + inward * t;
+                yield return null;
             }
+            Destroy(go);
         }
     }
 }

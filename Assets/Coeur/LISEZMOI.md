@@ -23,7 +23,7 @@ Même fonctionnement que la scène Cerveau d'Antoine. `Assets/Brain/` et la scè
 4. Fin de simulation → fondu → retour au **MondeBlanc**.
 
 ## Moniteur cardiaque
-En bas à droite du champ de vision (suit le regard) : tracé ECG vert (ondes P, QRS, T), fréquence en bpm,
+Fixe dans le décor, à droite du panneau de textes : tracé ECG vert (ondes P, QRS, T), fréquence en bpm,
 bip à chaque battement, alarmes TACHYCARDIE / ARYTHMIE / ASYSTOLIE.
 
 ## Entrer dans le cœur
@@ -32,9 +32,13 @@ On **marche simplement dedans** : la paroi ne bloque pas le joueur, et une copie
 (`Coeur (paroi interieure)`) montre le cœur de l'intérieur. Mêmes effets dedans et dehors :
 - la paroi se contracte à chaque battement, la **lumière intérieure flambe en rouge** et un **jet de sang**
   traverse le cœur (de la pointe vers le haut) ;
-- les **récepteurs CB1** (verts) sont sur la paroi : les molécules de THC s'y fixent, ils deviennent violets ;
+- les molécules de THC rejoignent la paroi et s'y enfoncent (elles passent dans le muscle cardiaque) ;
 - à l'arrêt cardiaque, plus de jet, la lumière baisse, le sang s'immobilise.
-Le panneau de textes, la jauge et le bloc « Consommer » suivent le joueur (HeadUpPanel d'Antoine).
+
+## Informations fixes (comme dans le cerveau)
+Textes, jauge, bloc « Consommer » et moniteur ne suivent pas le joueur. Ils ont **deux places** :
+devant le cœur (place d'origine, comme dans le cerveau) et **dans** le cœur. Quand le joueur traverse la paroi,
+ils passent à l'autre place (`HeartInfoPlacement`).
 
 Le battement est **visible**, **audible** et **ressenti** (vibration des manettes). Pas de saut (comme dans le cerveau).
 
@@ -45,7 +49,8 @@ Le battement est **visible**, **audible** et **ressenti** (vibration des manette
 - `Scripts/HeartBeat.cs` — battement : rythme selon le THC, contraction, lumières, son, vibration
 - `Scripts/HeartScenario.cs` — scénario THC du cœur (textes 49 mg, séquence 490 mg, arrêt cardiaque, molécules, retour)
 - `Scripts/HeartMonitor.cs`, `Scripts/EcgGraph.cs` — moniteur cardiaque (ECG, bpm, bip, ligne plate)
-- `Scripts/HeartInterior.cs` — dedans : flash rouge, jet de sang, récepteurs CB1 sur la paroi
+- `Scripts/HeartInterior.cs` — dedans : flash rouge et jet de sang à chaque battement
+- `Scripts/HeartInfoPlacement.cs` — informations fixes : une place dehors, une place dedans
 - `Editor/CoeurTexts.cs` — **tous les textes** (à modifier ici, puis recréer la scène)
 - `Editor/CoeurSceneBuilder.cs` — construit la scène
 - `Models/`, `Materials/` — modèle du cœur et matériaux · `CREDITS.md` — licence du modèle (CC BY-NC)

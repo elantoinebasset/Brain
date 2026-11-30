@@ -155,12 +155,12 @@ namespace BrainVR.Coeur.EditorTools
             // --- Flux sanguin : globules rouges qui convergent vers le cœur ---
             var outsideBlood = CreateBloodFlow(center);
 
-            // --- Dedans : flash rouge et jet de sang à chaque battement, récepteurs CB1 sur la paroi ---
+            // --- Dedans : flash rouge et jet de sang à chaque battement ---
             var interior = BuildInside(beat, col, meshT, center, out var innerBlood);
             beat.bloodFlows = new[] { outsideBlood, innerBlood };
 
-            // --- Moniteur cardiaque (comme à l'hôpital), en bas à droite du champ de vision ---
-            BuildMonitor(cam, beat);
+            // --- Moniteur cardiaque (comme à l'hôpital) ---
+            var monitor = BuildMonitor(cam, beat);
 
             // --- Crédits du modèle (licence CC BY-NC : attribution obligatoire) ---
             var credit = B.MakeCanvas("Credits - modele coeur", null, new Vector3(0f, 0.25f, 1.6f), 0f, new Vector2(1400f, 120f), cam);
@@ -188,14 +188,13 @@ namespace BrainVR.Coeur.EditorTools
             scenario.fader = shared.TryGetValue("Fondu ecran", out var fgo) ? fgo.GetComponent<ScreenFader>() : null;
             scenario.beat = beat;
             scenario.heartCollider = col;
-            scenario.interior = interior;
             scenario.moleculeMaterial = moleculeMat;
             scenario.groups = CoeurTexts.Dose49();
             scenario.maxDoseSteps = CoeurTexts.Dose490();
             beat.state = state;
 
-            // --- Le joueur peut aller dans le cœur : textes, jauge et bloc « Consommer » le suivent ---
-            FollowPlayer(shared);
+            // --- Informations fixes comme dans le cerveau : une place devant le cœur, une place dedans ---
+            BuildInfoPlacement(shared, monitor, col, center);
 
             // --- Sauvegarde + build ---
             B.EnsureFolder("Assets", "Coeur");
@@ -373,47 +372,56 @@ namespace BrainVR.Coeur.EditorTools
             interior.bloodBurst = ps;
             blood = ps;
 
-            // Récepteurs CB1 : petites sphères vertes à moitié dans la paroi (visibles dedans et dehors)
-            Physics.SyncTransforms();
-            var receptorMat = Emissive("Recepteur_CB1", new Color(0.46f, 0.81f, 0.07f), 1f);
-            var receptors = new List<Renderer>();
-            var bnd = col.bounds;
-            float reach = bnd.extents.magnitude;
-            Random.InitState(11);
-            for (int i = 0; i < 500 && receptors.Count < 70; i++)
-            {
-                var dir = Random.onUnitSphere;
-                var origin = bnd.center + dir * reach * 1.5f;
-                if (!col.Raycast(new Ray(origin, (bnd.center - origin).normalized), out var hit, reach * 3f)) continue;
-                var rc = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                Object.DestroyImmediate(rc.GetComponent<Collider>());
-                rc.name = "Recepteur CB1";
-                rc.transform.position = hit.point;
-                rc.transform.SetParent(meshT, true);
-                rc.transform.localScale = Vector3.one * (0.18f / meshT.lossyScale.x);
-                var rr = rc.GetComponent<Renderer>();
-                rr.sharedMaterial = receptorMat;
-                rr.shadowCastingMode = ShadowCastingMode.Off;
-                receptors.Add(rr);
-            }
-            interior.receptors = receptors.ToArray();
             return interior;
         }
 
-        /// <summary>Le joueur peut entrer dans le cœur : les panneaux et le bloc le suivent (HeadUpPanel d'Antoine).</summary>
-        static void FollowPlayer(Dictionary<string, GameObject> shared)
+        /// <summary>
+        /// Panneaux fixes comme dans le cerveau (ils ne suivent pas le joueur) : dehors, devant le cœur, à leur place
+        /// d'origine (même place que dans le cerveau par rapport au joueur) ; dedans, regroupés au centre du cœur.
+        /// </summary>
+        static void BuildInfoPlacement(Dictionary<string, GameObject> shared, Transform monitor, Collider heart, Vector3 center)
         {
-            foreach (var n in new[] { "Panneau - Textes", "HUD - Consommation" })
-                if (shared.TryGetValue(n, out var go) && go.GetComponent<HeadUpPanel>() is HeadUpPanel hud) hud.enabled = true;
-            if (shared.TryGetValue("Consommation", out var block))
+            var placement = new GameObject("Informations (dehors / dedans)").AddComponent<HeartInfoPlacement>();
+            placement.heart = heart;
+            var eyeOut = new Vector3(0f, 1.5f, 0f);
+            var eyeIn = new Vector3(center.x, 1.5f, center.z);
+            var items = new List<HeartInfoPlacement.Placement>();
+
+            void Add(Transform t, Vector3 outsidePos, Vector3 insideOffset, bool keepOutsideRotation)
             {
-                var follow = block.GetComponent<HeadUpPanel>() ?? block.AddComponent<HeadUpPanel>();
-                follow.enabled = true;
-                follow.distance = 0.85f;
-                follow.angleAboveCenter = -30f;
-                follow.angleLeftOfCenter = 24f;
-                follow.followSpeed = 2.5f;
+                if (t == null) return;
+                // Comme dans le cerveau : pas de suivi du regard
+                foreach (var hud in t.GetComponents<HeadUpPanel>()) hud.enabled = false;
+                var insidePos = eyeIn + insideOffset;
+                items.Add(new HeartInfoPlacement.Placement
+                {
+                    target = t,
+                    outsidePosition = outsidePos,
+                    outsideRotation = keepOutsideRotation ? t.rotation : Facing(outsidePos, eyeOut),
+                    insidePosition = insidePos,
+                    insideRotation = Facing(insidePos, eyeIn),
+                });
+                t.SetPositionAndRotation(outsidePos, items[items.Count - 1].outsideRotation);
             }
+
+            Transform Get(string n) => shared.TryGetValue(n, out var go) ? go.transform : null;
+            var panel = Get("Panneau - Textes");
+            var gauge = Get("HUD - Consommation");
+            var block = Get("Consommation");
+            // Dehors : textes, jauge et bloc à leur place d'origine (copiée du cerveau) ; moniteur à droite du panneau
+            Add(panel, panel ? panel.position : Vector3.zero, new Vector3(0f, 0.25f, 1.6f), true);
+            Add(gauge, gauge ? gauge.position : Vector3.zero, new Vector3(-1.05f, 0.55f, 1.3f), true);
+            Add(block, block ? block.position : Vector3.zero, new Vector3(0.5f, -0.5f, 0.9f), true);
+            Add(monitor, panel ? panel.position + new Vector3(1.25f, -0.15f, -0.1f) : new Vector3(1.2f, 1.3f, 2f), new Vector3(1.1f, -0.15f, 1.2f), false);
+            placement.items = items.ToArray();
+        }
+
+        /// <summary>Rotation d'un panneau placé en <paramref name="pos"/> pour qu'il soit lisible depuis <paramref name="eye"/>.</summary>
+        static Quaternion Facing(Vector3 pos, Vector3 eye)
+        {
+            var dir = pos - eye;
+            dir.y = 0f;
+            return dir.sqrMagnitude < 1e-4f ? Quaternion.identity : Quaternion.LookRotation(dir);
         }
 
         /// <summary>Copie du maillage du cœur, faces et normales retournées : on voit l'intérieur de la paroi.</summary>
@@ -439,16 +447,12 @@ namespace BrainVR.Coeur.EditorTools
 
         // ---------------------------------------------------------------------
         // Moniteur cardiaque (UI dans le monde, suit le regard avec le HeadUpPanel d'Antoine)
-        static void BuildMonitor(Camera cam, HeartBeat beat)
+        static Transform BuildMonitor(Camera cam, HeartBeat beat)
         {
             const float W = 820f, H = 470f;
             var green = new Color(0.46f, 0.81f, 0.07f);
             var canvas = B.MakeCanvas("Moniteur cardiaque", null, new Vector3(0.5f, 1.1f, 1f), 0f, new Vector2(W, H), cam);
-            canvas.localScale = Vector3.one * 0.0004f; // 33 cm x 19 cm
-            var follow = canvas.gameObject.AddComponent<HeadUpPanel>();
-            follow.distance = 1.1f;
-            follow.angleAboveCenter = -16f;
-            follow.angleLeftOfCenter = -26f;
+            canvas.localScale = Vector3.one * 0.0006f; // 49 cm x 28 cm (fixe dans le décor, lisible à 2 m)
 
             var bg = new GameObject("Ecran", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
             bg.rectTransform.SetParent(canvas, false);
@@ -486,6 +490,7 @@ namespace BrainVR.Coeur.EditorTools
             monitor.graph = graph;
             monitor.bpmText = bpm;
             monitor.alarmText = alarm;
+            return canvas;
         }
 
         // ---------------------------------------------------------------------
@@ -506,29 +511,6 @@ namespace BrainVR.Coeur.EditorTools
             return mat;
         }
 
-        static Material SimpleLit(string name, Color c, float smooth)
-        {
-            string path = MatDir + "/" + name + ".mat";
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (mat == null)
-            {
-                mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = name };
-                AssetDatabase.CreateAsset(mat, path);
-            }
-            mat.SetColor("_BaseColor", c);
-            mat.SetFloat("_Smoothness", smooth);
-            EditorUtility.SetDirty(mat);
-            return mat;
-        }
-
-        static Material Emissive(string name, Color c, float strength)
-        {
-            var mat = SimpleLit(name, c, 0.5f);
-            mat.EnableKeyword("_EMISSION");
-            mat.SetColor("_EmissionColor", c * strength);
-            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-            return mat;
-        }
         static Material HeartMaterial()
         {
             B.EnsureFolder(Dir, "Materials");

@@ -25,7 +25,8 @@ namespace BrainVR.Coeur
         [Header("Son")]
         public AudioSource audioSource;
         [Range(0f, 1f)] public float beepVolume = 0.25f;
-        [Range(0f, 1f)] public float flatlineVolume = 0.35f;
+        [Range(0f, 1f), Tooltip("Son continu de l'arrêt cardiaque (volontairement doux)")]
+        public float flatlineVolume = 0.1f;
         public float toneHz = 960f;
 
         AudioClip beep, tone;

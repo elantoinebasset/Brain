@@ -13,14 +13,16 @@ Même fonctionnement que la scène Cerveau d'Antoine. `Assets/Brain/` et la scè
 → Si Antoine modifie le panneau, le bloc ou l'alerte dans Cerveau, recréer la scène Coeur suffit pour les reprendre.
 
 ## Déroulé
-1. Textes d'introduction (le cœur), le joueur est bloqué pendant la lecture (`IntroLock` d'Antoine).
+1. **Avertissement** (lumières qui clignotent, alarmes, représentation d'un arrêt cardiaque ; retirer le casque si besoin),
+   puis textes d'introduction (le cœur). Le joueur est bloqué pendant la lecture (`IntroLock` d'Antoine).
 2. **1re prise** (« Consommer », grip) : textes 49 mg, molécules de THC violettes qui se fixent sur le cœur,
    le cœur accélère (~70 → ~110 bpm). Comme dans le cerveau, le bloc est verrouillé pendant ces textes.
 3. Prises suivantes jusqu'à **490 mg** : séquence ALERTE — tachycardie (≥ 160 bpm), troubles du rythme,
    manque d'oxygène (le cœur s'assombrit), chute de tension (l'écran s'assombrit), intoxication aiguë,
    puis **arrêt cardiaque** : fibrillation (le tracé devient chaotique), puis le cœur s'arrête net,
    le sang s'immobilise, ligne plate et son continu (« ASYSTOLIE »), avec un texte nuancé (« dans de rares cas »).
-4. Fin de simulation → fondu → retour au **MondeBlanc**.
+4. Fin de simulation → « Appuyez sur **A** pour quitter la simulation » → fondu → retour au **MondeBlanc**
+   (retour automatique après 2 min si personne n'appuie). Le son continu de l'arrêt est volontairement doux.
 
 ## Moniteur cardiaque
 Fixe dans le décor, à droite du panneau de textes : tracé ECG vert (ondes P, QRS, T), fréquence en bpm,

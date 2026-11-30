@@ -18,6 +18,9 @@ namespace BrainVR.Coeur.EditorTools
         /// <summary>Textes d'introduction (au début de la scène).</summary>
         public static List<TextGroup> Intro() => new List<TextGroup>
         {
+            G("Avertissement",
+              "Cette simulation contient des **lumières qui clignotent**, des **alarmes sonores** et la représentation " +
+              "d'un **arrêt cardiaque**. Si vous ne vous sentez pas bien, retirez le casque à tout moment.", 6f),
             G("Bienvenue dans le cœur !",
               "Le cœur est un **muscle creux** situé dans la cage thoracique, entre les deux poumons. " +
               "Il fonctionne comme une **pompe** : à chaque battement, il propulse le sang dans tout le corps " +

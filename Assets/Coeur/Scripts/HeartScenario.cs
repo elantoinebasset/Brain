@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 namespace BrainVR.Coeur
@@ -69,8 +70,10 @@ namespace BrainVR.Coeur
         [Header("Fin")]
         [Tooltip("Scène chargée à la fin (vide = on reste dans le cœur)")]
         public string returnSceneName = "MondeBlanc";
-        [Tooltip("Temps de lecture du message de fin avant le retour (s)")]
-        public float returnDelay = 12f;
+        [Tooltip("Message affiché à la fin : le joueur appuie sur A pour quitter")]
+        public string exitPrompt = "Appuyez sur **A** pour quitter la simulation.";
+        [Tooltip("Sécurité : retour automatique si personne n'appuie sur A (s)")]
+        public float autoReturnDelay = 120f;
 
         bool sequencePlayed, sequenceRunning, maxPlayed;
 
@@ -199,13 +202,33 @@ namespace BrainVR.Coeur
             beat.StartFibrillation();
             yield return new WaitForSeconds(fibrillationDuration);
             beat.StopHeart();
-            BrainAudio.Play(BrainSfx.Darkness);
+            BrainAudio.Play(BrainSfx.Darkness, 0.35f);
         }
 
+        // Fin : « Appuyez sur A pour quitter la simulation » (même bouton A que pour les textes)
         IEnumerator ReturnToHub()
         {
             if (string.IsNullOrEmpty(returnSceneName) || !Application.CanStreamedLevelBeLoaded(returnSceneName)) yield break;
-            yield return new WaitForSeconds(returnDelay);
+            if (sequence != null && !string.IsNullOrEmpty(exitPrompt))
+            {
+                sequence.hideWhenFinished = false;
+                sequence.Play(new List<TextGroup> { new TextGroup { text = exitPrompt, wordInterval = 0.08f, delayAfter = 0f } }, 0.5f);
+                yield return null;
+                while (!sequence.IsFinished) yield return null;
+            }
+            var quit = new InputAction("Quitter la simulation", InputActionType.Button);
+            quit.AddBinding("<XRController>{RightHand}/primaryButton");
+            quit.AddBinding("<Keyboard>/space");
+            quit.Enable();
+            yield return new WaitForSeconds(0.3f); // évite de reprendre l'appui qui a fini le texte
+            float waited = 0f;
+            while (!quit.WasPressedThisFrame() && waited < autoReturnDelay)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+            quit.Disable();
+            quit.Dispose();
             if (state != null) state.Locked = true;
             if (fader) fader.FadeOut(2f);
             yield return new WaitForSeconds(2.2f);

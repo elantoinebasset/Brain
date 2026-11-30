@@ -15,6 +15,8 @@ namespace BrainVR.Intro
     /// Un thème est disponible si sa scène est dans la liste des scènes du build (File > Build Profiles).
     /// Sinon le tableau affiche « Bientôt disponible » — ajouter plus tard les scènes Coeur / Yeux au build
     /// suffit à les activer, sans toucher au code.
+    /// Tant que le tutoriel (HubTutorial) n'est pas arrivé à l'étape « Choisir un organe » (ou passé),
+    /// les tableaux sont verrouillés : pas de survol, pas de sélection, étiquette « Terminez le tutoriel ».
     /// Test sans casque (vue Game) : 1 = Cœur, 2 = Cerveau, 3 = Yeux.
     /// </summary>
     public class HubSelector : MonoBehaviour
@@ -36,6 +38,11 @@ namespace BrainVR.Intro
         [Header("Textes")]
         public string availableText = "Appuyez pour explorer";
         public string comingSoonText = "Bientôt disponible";
+        public string lockedText = "Terminez le tutoriel";
+
+        [Header("Tutoriel")]
+        [Tooltip("Tutoriel du monde blanc : les tableaux restent verrouillés tant qu'il n'est pas fini. Vide = recherché dans la scène (aucun = pas de verrou)")]
+        public HubTutorial tutorial;
 
         [Header("Couleurs des étiquettes")]
         public Color labelColor = new Color(0.08f, 0.08f, 0.1f);
@@ -49,6 +56,7 @@ namespace BrainVR.Intro
         public float fadeOutDuration = 1.2f;
 
         bool loading;
+        bool? unlocked;
         int hovered = -1;
         InputAction triggerAction;
 
@@ -68,9 +76,13 @@ namespace BrainVR.Intro
         public bool IsAvailable(Theme t) =>
             t != null && !string.IsNullOrEmpty(t.sceneName) && Application.CanStreamedLevelBeLoaded(t.sceneName);
 
+        /// <summary>Les tableaux sont utilisables : tutoriel absent, passé ou arrivé à « Choisir un organe ».</summary>
+        public bool Unlocked => tutorial == null || tutorial.Finished || tutorial.Current >= HubTutorial.StepChoose;
+
         void Start()
         {
             if (fader == null) fader = FindFirstObjectByType<ScreenFader>();
+            if (tutorial == null) tutorial = FindFirstObjectByType<HubTutorial>();
             for (int i = 0; i < themes.Length; i++)
             {
                 var t = themes[i];
@@ -82,17 +94,36 @@ namespace BrainVR.Intro
                     t.tableau.hoverExited.AddListener(_ => { if (hovered == index) hovered = -1; SetHover(t, false); });
                 }
                 if (t.label) { t.label.text = t.displayName; t.label.color = labelColor; }
+            }
+            ApplyLock();
+        }
+
+        /// <summary>Active / désactive les tableaux selon l'avancée du tutoriel (seulement quand ça change).</summary>
+        void ApplyLock()
+        {
+            bool open = Unlocked;
+            if (unlocked == open) return;
+            unlocked = open;
+            if (!open) hovered = -1;
+            foreach (var t in themes)
+            {
+                // XR Simple Interactable désactivé = le rayon ne le survole plus et le grip ne le sélectionne plus
+                if (t.tableau) t.tableau.enabled = open;
+                if (!open && t.label) t.label.color = labelColor;
                 if (t.status)
                 {
                     bool ok = IsAvailable(t);
-                    t.status.text = ok ? availableText : comingSoonText;
-                    t.status.color = ok ? availableColor : comingSoonColor;
+                    t.status.text = !open ? lockedText : ok ? availableText : comingSoonText;
+                    t.status.color = !open || !ok ? comingSoonColor : availableColor;
                 }
             }
+            if (open) Debug.Log("[Hub] Tutoriel terminé : les tableaux sont déverrouillés.");
         }
 
         void Update()
         {
+            ApplyLock();
+
 #if UNITY_EDITOR
             var kb = Keyboard.current;
             if (kb == null) return;
@@ -110,7 +141,7 @@ namespace BrainVR.Intro
         /// <summary>Choisit le thème n° <paramref name="index"/> (0 = Cœur, 1 = Cerveau, 2 = Yeux).</summary>
         public void Choose(int index)
         {
-            if (loading || index < 0 || index >= themes.Length) return;
+            if (loading || !Unlocked || index < 0 || index >= themes.Length) return;
             var t = themes[index];
             if (IsAvailable(t))
             {

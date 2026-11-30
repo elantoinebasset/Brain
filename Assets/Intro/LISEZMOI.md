@@ -22,7 +22,10 @@ Tout est dans ce dossier : la scène du cerveau (`Assets/Scenes/Cerveau.unity`, 
    3. *Sélectionner* — gâchette sur le bouton « Appuyer ici »
    4. *Les textes* — A puis B (mêmes boutons que les textes du cerveau)
    5. *Choisir un organe* — grip (gâchette de saisie) sur un tableau
-   « Passer le tutoriel » saute directement à l'étape 5. Les tableaux marchent avec le grip **et** la gâchette :
+   « Passer le tutoriel » saute directement à l'étape 5. Une **poignée** sous le panneau (même `PanelGrabHandle` que
+   dans le Cerveau, en sombre) permet de l'attraper pour le déplacer ; il garde ensuite cette place dans le champ de vision.
+   Les tableaux restent **verrouillés** (« Terminez le tutoriel ») jusqu'à l'étape 5 ou « Passer le tutoriel ».
+   Ensuite ils marchent avec le grip **et** la gâchette :
    - Cerveau → fondu au noir → scène `Cerveau` (`Assets/Scenes/Cerveau.unity`, scène d'Antoine)
    - Cœur / Yeux → « Bientôt disponible » (l'étiquette « sursaute »)
 

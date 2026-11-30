@@ -152,7 +152,7 @@ namespace BrainVR.Intro.EditorTools
             selector.themes = list.ToArray();
 
             // --- Tutoriel : panneau qui suit le regard (HeadUpPanel d'Antoine), en bas à gauche du champ de vision ---
-            BuildTutorial(cam);
+            selector.tutorial = BuildTutorial(cam); // tableaux verrouillés tant que le tutoriel n'est pas fini
 
             // --- Fondu (script ScreenFader d'Antoine) ---
             var fader = new GameObject("Fondu ecran").AddComponent<ScreenFader>();
@@ -182,7 +182,7 @@ namespace BrainVR.Intro.EditorTools
               "Approchez-vous des tableaux, visez le <b>Cerveau</b> et appuyez sur la <b>gâchette de saisie</b> (grip, sur le côté de la manette) pour y entrer." },
         };
 
-        static void BuildTutorial(Camera cam)
+        static HubTutorial BuildTutorial(Camera cam)
         {
             const float W = 1000f, H = 1000f;
             var canvas = B.MakeCanvas("Panneau - Tutoriel", null, new Vector3(-0.6f, 1.2f, 1.2f), -25f, new Vector2(W, H + 140f), cam);
@@ -248,6 +248,19 @@ namespace BrainVR.Intro.EditorTools
             tuto.pressButton = press;
             tuto.skipButton = skipGo.GetComponent<Button>();
             tuto.group = group;
+
+            // --- Poignée (même outil que les panneaux du Cerveau) : on attrape la barre sous le panneau
+            // pour le déplacer ; au lâcher, HeadUpPanel garde la nouvelle place dans le champ de vision.
+            // Couleurs sombres : la poignée blanche du Cerveau serait invisible sur le monde blanc.
+            var grab = global::BrainVR.EditorTools.BrainGeneratorWindow.AddGrabHandle(canvas.gameObject);
+            if (grab != null)
+            {
+                grab.normalColor = new Color(0.03f, 0.03f, 0.05f, 0.7f);
+                grab.hoverColor = new Color(0.03f, 0.03f, 0.05f, 0.95f);
+                grab.grabColor = new Color(0f, 0.83f, 1f, 1f); // cyan des cadres
+                grab.visual.color = grab.normalColor;
+            }
+            return tuto;
         }
 
         /// <summary>Pose les chevalets sur le sol et place le tableau du cerveau droit devant le joueur.</summary>

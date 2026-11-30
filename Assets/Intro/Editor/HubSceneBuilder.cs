@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 using B = BrainVR.Intro.EditorTools.IntroSceneBuilder;
@@ -26,8 +27,8 @@ namespace BrainVR.Intro.EditorTools
 
         /// <summary>Le modèle Blender est à l'échelle « galerie » (chevalets de 4,3 m) : on le réduit.</summary>
         const float ModelScale = 0.6f;
-        /// <summary>Distance entre le joueur (au départ) et le tableau du cerveau, au centre.</summary>
-        const float BrainDistance = 2.6f;
+        /// <summary>Distance entre le joueur (au départ) et le tableau du cerveau : il doit marcher jusqu'aux tableaux.</summary>
+        const float BrainDistance = 7f;
 
         static readonly Color White = new Color(0.96f, 0.96f, 0.97f);
         static readonly Color LabelDark = new Color(0.08f, 0.08f, 0.1f);
@@ -150,6 +151,9 @@ namespace BrainVR.Intro.EditorTools
             }
             selector.themes = list.ToArray();
 
+            // --- Tutoriel : panneau qui suit le regard (HeadUpPanel d'Antoine), en bas à gauche du champ de vision ---
+            BuildTutorial(cam);
+
             // --- Fondu (script ScreenFader d'Antoine) ---
             var fader = new GameObject("Fondu ecran").AddComponent<ScreenFader>();
             fader.fadeMaterial = AssetDatabase.LoadAssetAtPath<Material>(B.FadeMaterialPath);
@@ -161,6 +165,89 @@ namespace BrainVR.Intro.EditorTools
             B.AddToBuild();
             Selection.activeGameObject = selector.gameObject;
             Debug.Log("[Hub] Scène créée : " + B.HubScenePath + ". Play : 1 = Cœur, 2 = Cerveau, 3 = Yeux (ou viser + gâchette).");
+        }
+
+        // Textes du tutoriel (mêmes commandes que la scène Cerveau)
+        static readonly string[,] TutorialSteps =
+        {
+            { "Se déplacer",
+              "Poussez le <b>joystick gauche</b> pour avancer vers les tableaux." },
+            { "Tourner",
+              "Poussez le <b>joystick droit</b> vers la gauche ou la droite pour tourner." },
+            { "Sélectionner",
+              "Visez le bouton ci-dessous avec le rayon de la manette et appuyez sur la <b>gâchette</b> (index)." },
+            { "Les textes",
+              "Dans le cerveau, des textes vous guident. Appuyez sur <b>A</b> pour passer au texte suivant, puis sur <b>B</b> pour cacher ou montrer les textes." },
+            { "Choisir un organe",
+              "Approchez-vous des tableaux, visez le <b>Cerveau</b> et appuyez sur la <b>gâchette de saisie</b> (grip, sur le côté de la manette) pour y entrer." },
+        };
+
+        static void BuildTutorial(Camera cam)
+        {
+            const float W = 1000f, H = 1000f;
+            var canvas = B.MakeCanvas("Panneau - Tutoriel", null, new Vector3(-0.6f, 1.2f, 1.2f), -25f, new Vector2(W, H + 140f), cam);
+            canvas.localScale = Vector3.one * 0.0006f; // 60 cm de large
+            canvas.gameObject.AddComponent<TrackedDeviceGraphicRaycaster>();
+            var follow = canvas.gameObject.AddComponent<HeadUpPanel>();
+            follow.distance = 1.3f;
+            follow.angleAboveCenter = -10f;
+            follow.angleLeftOfCenter = 24f;
+            var group = canvas.gameObject.AddComponent<CanvasGroup>();
+
+            var frame = B.Frame("Cadre - Tutoriel", canvas, new Vector2(0f, 70f), new Vector2(W, H));
+            // Monde blanc : fond du cadre plus sombre que dans le cerveau, sinon le texte blanc se lit mal
+            frame.Find("Fond").GetComponent<Image>().color = new Color(0.03f, 0.03f, 0.05f, 0.96f);
+            float left = W - 2f * B.FramePadding, top = H / 2f - B.FramePadding;
+
+            var title = B.Label("Titre", frame, new Vector2(0f, top - 40f), new Vector2(left, 80f), "Tutoriel", 60, FontStyles.Bold);
+            title.alignment = TextAlignmentOptions.Left;
+            var progress = B.Label("Progression", frame, new Vector2(0f, top - 40f), new Vector2(left, 80f), "1 / 5", 40);
+            progress.alignment = TextAlignmentOptions.Right;
+            progress.color = new Color(1f, 1f, 1f, 0.6f);
+
+            var tuto = canvas.gameObject.AddComponent<HubTutorial>();
+            var steps = new HubTutorial.Step[TutorialSteps.GetLength(0)];
+            float y = top - 120f;
+            for (int i = 0; i < steps.Length; i++)
+            {
+                var line = B.Label("Etape " + (i + 1), frame, new Vector2(0f, y), new Vector2(left, 56f), TutorialSteps[i, 0], 40);
+                line.alignment = TextAlignmentOptions.Left;
+                steps[i] = new HubTutorial.Step { title = TutorialSteps[i, 0], instruction = TutorialSteps[i, 1], line = line };
+                y -= 60f;
+            }
+
+            var sep = new GameObject("Separateur", typeof(RectTransform), typeof(Image));
+            var sepRt = (RectTransform)sep.transform;
+            sepRt.SetParent(frame, false);
+            sepRt.anchoredPosition = new Vector2(0f, y + 20f);
+            sepRt.sizeDelta = new Vector2(left, 3f);
+            var sepImg = sep.GetComponent<Image>();
+            sepImg.color = new Color(0f, 0.83f, 1f, 0.5f);
+            sepImg.raycastTarget = false;
+
+            float instTop = y - 10f, instBottom = -H / 2f + B.FramePadding + 130f;
+            var instruction = B.Label("Consigne", frame, new Vector2(0f, (instTop + instBottom) / 2f), new Vector2(left, instTop - instBottom), "", 42);
+            instruction.alignment = TextAlignmentOptions.TopLeft;
+
+            var press = B.SpriteButton("Bouton - Appuyer ici", frame, new Vector2(0f, -H / 2f + B.FramePadding + 58f),
+                B.ImportSprite(B.ButtonSpritePathShared), "Appuyer ici");
+
+            // « Passer le tutoriel » : petit bouton texte sous le cadre
+            var skipGo = new GameObject("Bouton - Passer", typeof(RectTransform), typeof(Image), typeof(Button));
+            var skipRt = (RectTransform)skipGo.transform;
+            skipRt.SetParent(canvas, false);
+            skipRt.anchoredPosition = new Vector2(0f, -H / 2f + 70f - 75f);
+            skipRt.sizeDelta = new Vector2(520f, 70f);
+            skipGo.GetComponent<Image>().color = new Color(0.03f, 0.03f, 0.05f, 0.9f);
+            var skipLabel = B.Label("Texte", skipRt, Vector2.zero, skipRt.sizeDelta, "Passer le tutoriel  ›", 34);
+            skipLabel.color = new Color(1f, 1f, 1f, 0.75f);
+
+            tuto.steps = steps;
+            tuto.instructionText = instruction;
+            tuto.progressText = progress;
+            tuto.pressButton = press;
+            tuto.skipButton = skipGo.GetComponent<Button>();
+            tuto.group = group;
         }
 
         /// <summary>Pose les chevalets sur le sol et place le tableau du cerveau droit devant le joueur.</summary>

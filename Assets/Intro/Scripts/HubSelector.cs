@@ -10,7 +10,8 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 namespace BrainVR.Intro
 {
     /// <summary>
-    /// Monde blanc (hub) : le joueur choisit un organe en visant un tableau et en appuyant sur la gâchette.
+    /// Monde blanc : le joueur choisit un organe en visant un tableau et en appuyant sur le grip
+    /// (« Select » XRI, comme le bloc « Consommer » du cerveau) — ou sur la gâchette pendant qu'il le vise.
     /// Un thème est disponible si sa scène est dans la liste des scènes du build (File > Build Profiles).
     /// Sinon le tableau affiche « Bientôt disponible » — ajouter plus tard les scènes Coeur / Yeux au build
     /// suffit à les activer, sans toucher au code.
@@ -48,6 +49,21 @@ namespace BrainVR.Intro
         public float fadeOutDuration = 1.2f;
 
         bool loading;
+        int hovered = -1;
+        InputAction triggerAction;
+
+        void Awake()
+        {
+            // Gâchette (index) des deux manettes : choisit le tableau visé
+            triggerAction = new InputAction("Choisir (gâchette)", InputActionType.Button);
+            triggerAction.AddBinding("<XRController>{LeftHand}/{TriggerButton}");
+            triggerAction.AddBinding("<XRController>{RightHand}/{TriggerButton}");
+            triggerAction.performed += _ => { if (hovered >= 0) Choose(hovered); };
+        }
+
+        void OnEnable() => triggerAction?.Enable();
+        void OnDisable() => triggerAction?.Disable();
+        void OnDestroy() => triggerAction?.Dispose();
 
         public bool IsAvailable(Theme t) =>
             t != null && !string.IsNullOrEmpty(t.sceneName) && Application.CanStreamedLevelBeLoaded(t.sceneName);
@@ -62,8 +78,8 @@ namespace BrainVR.Intro
                 if (t.tableau != null)
                 {
                     t.tableau.selectEntered.AddListener(_ => Choose(index));
-                    t.tableau.hoverEntered.AddListener(_ => SetHover(t, true));
-                    t.tableau.hoverExited.AddListener(_ => SetHover(t, false));
+                    t.tableau.hoverEntered.AddListener(_ => { hovered = index; SetHover(t, true); });
+                    t.tableau.hoverExited.AddListener(_ => { if (hovered == index) hovered = -1; SetHover(t, false); });
                 }
                 if (t.label) { t.label.text = t.displayName; t.label.color = labelColor; }
                 if (t.status)

@@ -64,6 +64,12 @@ namespace BrainVR
             grab = GetComponent<XRGrabInteractable>();
             baseScale = transform.localScale.x;
             grab.selectExited.AddListener(OnReleased);
+            grab.selectEntered.AddListener(OnGrabbed);
+        }
+
+        void OnGrabbed(SelectEnterEventArgs args)
+        {
+            if (!transforming) BrainAudio.PlayAt(BrainSfx.OrbGrab, transform.position);
         }
 
         void Update()
@@ -100,6 +106,7 @@ namespace BrainVR
             if (grab != null)
             {
                 grab.selectExited.RemoveListener(OnReleased);
+                grab.selectEntered.RemoveListener(OnGrabbed);
                 Destroy(grab);
             }
             yield return null;
@@ -109,6 +116,7 @@ namespace BrainVR
             if (rb) Destroy(rb);
 
             Vector3 pos = transform.position;
+            BrainAudio.PlayAt(BrainSfx.OrbToNeuron, pos);
             var neuron = env.CreateNeuronObject(pos);
             float startScale = transform.localScale.x;
             var light = GetComponentInChildren<Light>();

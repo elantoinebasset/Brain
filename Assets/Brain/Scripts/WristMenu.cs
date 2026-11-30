@@ -35,7 +35,7 @@ namespace BrainVR
         XROrigin origin;
         XRHandSubsystem handSubsystem;
         static readonly List<XRHandSubsystem> subsystems = new List<XRHandSubsystem>();
-        bool wantVisible;
+        bool wantVisible, soundedVisible;
         float visibility;
         bool placedOnce;
 
@@ -81,6 +81,13 @@ namespace BrainVR
             else
             {
                 wantVisible = false;
+            }
+
+            if (wantVisible != soundedVisible)
+            {
+                soundedVisible = wantVisible;
+                if (wantVisible) BrainAudio.PlayAt(BrainSfx.WristOpen, transform.position);
+                else if (visibility > 0.01f) BrainAudio.PlayAt(BrainSfx.WristClose, transform.position);
             }
 
             float target = wantVisible ? 1f : 0f;

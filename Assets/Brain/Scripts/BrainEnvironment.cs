@@ -352,6 +352,7 @@ namespace BrainVR
             if (Time.time - lastFire[i] < refractoryTime) return;
             lastFire[i] = Time.time;
             flash[i] = 1f;
+            if (neurons[i].renderer != null) BrainAudio.PlayAt(BrainSfx.NeuronFire, neurons[i].renderer.transform.position);
 
             var conns = neurons[i].connections;
             if (conns.Count == 0) return;
@@ -402,6 +403,7 @@ namespace BrainVR
                 if (p.dist >= p.cutAt)
                 {
                     // Signal coupé en route
+                    BrainAudio.PlayAt(BrainSfx.SignalCut, p.go.transform.position);
                     p.trail.emitting = false;
                     p.go.SetActive(false);
                     active.RemoveAt(k);
@@ -515,6 +517,7 @@ namespace BrainVR
             var tipR = tip.gameObject.AddComponent<MeshRenderer>();
             tipR.sharedMaterial = pulseMaterial;
             NeuronMeshFactory.ConfigureRenderer(tipR);
+            BrainAudio.PlayAt(BrainSfx.ConnectionGrow, transform.TransformPoint(neurons[a].position));
 
             var partial = new List<Vector3>();
             var radii = new List<float>();
@@ -566,6 +569,7 @@ namespace BrainVR
 
             flash[a] = 1f;
             flash[b] = 1f;
+            BrainAudio.PlayAt(BrainSfx.ConnectionDone, transform.TransformPoint(neurons[b].position));
             Launch(c, a);
         }
 

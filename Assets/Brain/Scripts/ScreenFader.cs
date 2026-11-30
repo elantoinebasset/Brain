@@ -78,6 +78,7 @@ namespace BrainVR
         public void Dip(float depth, float down, float hold, float up)
         {
             StopAllCoroutines();
+            BrainAudio.Play(BrainSfx.FadeDip);
             StartCoroutine(DipRoutine(depth, down, hold, up));
         }
 

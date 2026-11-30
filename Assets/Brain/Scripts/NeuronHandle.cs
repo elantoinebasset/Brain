@@ -58,6 +58,7 @@ namespace BrainVR
             // On sort du traitement de l'événement XRI avant de modifier les sélections
             yield return null;
 
+            BrainAudio.PlayAt(BrainSfx.NeuronToOrb, transform.position);
             var mr = GetComponent<Renderer>();
             if (mr) mr.enabled = false;
             var orb = env.ConvertNeuronToOrb(index, transform.position);

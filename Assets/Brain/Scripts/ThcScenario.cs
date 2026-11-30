@@ -225,6 +225,7 @@ namespace BrainVR
                 case ThcAction.FlotDeMolecules:
                     waitingEntry = false;
                     currentSpawnInterval = 0.08f;
+                    BrainAudio.Play(BrainSfx.Flood);
                     var targets = PickNeurons(floodFraction);
                     if (targets.Count == 0) targets = PickNeurons();
                     QueueMolecules(targets, floodMolecules);
@@ -245,6 +246,8 @@ namespace BrainVR
                 case ThcAction.Obscurite:
                     if (breathing != null) breathing.enabled = false; // remet les lumières à leur base avant de les éteindre
                     StartCoroutine(Darken());
+                    BrainAudio.Play(BrainSfx.Darkness);
+                    BrainAudio.FadeAmbient(0f, darkenDuration);
                     if (hallucinations != null) hallucinations.Stop();
                     if (playerLight != null) playerLight.TurnOn();
                     break;
@@ -467,6 +470,7 @@ namespace BrainVR
             m.duration = Mathf.Max(1.5f, dist / Mathf.Max(0.1f, moleculeSpeed));
             go.transform.position = m.p0;
             flying.Add(m);
+            BrainAudio.PlayAt(BrainSfx.MoleculeLaunch, m.p0);
         }
 
         void Attach(Molecule m)
@@ -476,6 +480,7 @@ namespace BrainVR
             if (m.trail) m.trail.emitting = false;
             env.SetBlocked(m.neuron);
             attached.Add(m);
+            BrainAudio.PlayAt(BrainSfx.MoleculeBind, m.t.position);
             if (alertedBatches.Add(m.batch)) onMoleculesBound.Invoke();
         }
 

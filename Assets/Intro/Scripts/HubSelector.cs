@@ -39,6 +39,8 @@ namespace BrainVR.Intro
         public string availableText = "Appuyez pour explorer";
         public string comingSoonText = "Bientôt disponible";
         public string lockedText = "Terminez le tutoriel";
+        [Tooltip("Organe pas encore débloqué ({0} = organe à terminer d'abord)")]
+        public string orderLockedText = "Terminez d'abord : {0}";
 
         [Header("Tutoriel")]
         [Tooltip("Tutoriel du monde blanc : les tableaux restent verrouillés tant qu'il n'est pas fini. Vide = recherché dans la scène (aucun = pas de verrou)")]
@@ -54,6 +56,8 @@ namespace BrainVR.Intro
         [Tooltip("Fondu au noir (script ScreenFader d'Antoine). Vide = recherché dans la scène")]
         public ScreenFader fader;
         public float fadeOutDuration = 1.2f;
+        [Tooltip("Musique d'ambiance (baissée en fondu au départ). Vide = recherchée dans la scène")]
+        public HubAmbience ambience;
 
         bool loading;
         bool? unlocked;
@@ -76,6 +80,16 @@ namespace BrainVR.Intro
         public bool IsAvailable(Theme t) =>
             t != null && !string.IsNullOrEmpty(t.sceneName) && Application.CanStreamedLevelBeLoaded(t.sceneName);
 
+        /// <summary>Ordre des organes : Cerveau d'abord, puis Cœur (voir OrganProgress).</summary>
+        public bool IsOpen(Theme t) => t != null && OrganProgress.IsUnlocked(t.sceneName);
+
+        string DisplayNameOf(string sceneName)
+        {
+            foreach (var t in themes)
+                if (t != null && t.sceneName == sceneName) return t.displayName;
+            return sceneName;
+        }
+
         /// <summary>Les tableaux sont utilisables : tutoriel absent, passé ou arrivé à « Choisir un organe ».</summary>
         public bool Unlocked => tutorial == null || tutorial.Finished || tutorial.Current >= HubTutorial.StepChoose;
 
@@ -83,6 +97,7 @@ namespace BrainVR.Intro
         {
             if (fader == null) fader = FindFirstObjectByType<ScreenFader>();
             if (tutorial == null) tutorial = FindFirstObjectByType<HubTutorial>();
+            if (ambience == null) ambience = FindFirstObjectByType<HubAmbience>();
             for (int i = 0; i < themes.Length; i++)
             {
                 var t = themes[i];
@@ -108,13 +123,17 @@ namespace BrainVR.Intro
             foreach (var t in themes)
             {
                 // XR Simple Interactable désactivé = le rayon ne le survole plus et le grip ne le sélectionne plus
-                if (t.tableau) t.tableau.enabled = open;
-                if (!open && t.label) t.label.color = labelColor;
+                bool orderOk = IsOpen(t);
+                if (t.tableau) t.tableau.enabled = open && orderOk;
+                if ((!open || !orderOk) && t.label) t.label.color = labelColor;
                 if (t.status)
                 {
                     bool ok = IsAvailable(t);
-                    t.status.text = !open ? lockedText : ok ? availableText : comingSoonText;
-                    t.status.color = !open || !ok ? comingSoonColor : availableColor;
+                    t.status.text = !open ? lockedText
+                        : !ok ? comingSoonText
+                        : !orderOk ? string.Format(orderLockedText, DisplayNameOf(OrganProgress.RequiredBefore(t.sceneName)))
+                        : availableText;
+                    t.status.color = !open || !ok || !orderOk ? comingSoonColor : availableColor;
                 }
             }
             if (open) Debug.Log("[Hub] Tutoriel terminé : les tableaux sont déverrouillés.");
@@ -130,6 +149,8 @@ namespace BrainVR.Intro
             if (kb.digit1Key.wasPressedThisFrame) Choose(0);
             if (kb.digit2Key.wasPressedThisFrame) Choose(1);
             if (kb.digit3Key.wasPressedThisFrame) Choose(2);
+            // U = débloquer tous les organes (test sans refaire le cerveau)
+            if (kb.uKey.wasPressedThisFrame) { OrganProgress.UnlockAll(); unlocked = null; ApplyLock(); }
 #endif
         }
 
@@ -143,7 +164,12 @@ namespace BrainVR.Intro
         {
             if (loading || !Unlocked || index < 0 || index >= themes.Length) return;
             var t = themes[index];
-            if (IsAvailable(t))
+            if (IsAvailable(t) && !IsOpen(t))
+            {
+                Debug.Log($"[Hub] {t.displayName} : verrouillé, terminez d'abord « {OrganProgress.RequiredBefore(t.sceneName)} ».");
+                StartCoroutine(ComingSoon(t));
+            }
+            else if (IsAvailable(t))
             {
                 Debug.Log($"[Hub] {t.displayName} : chargement de « {t.sceneName} ».");
                 StartCoroutine(Load(t.sceneName));
@@ -178,6 +204,7 @@ namespace BrainVR.Intro
             var op = SceneManager.LoadSceneAsync(sceneName);
             op.allowSceneActivation = false;
             if (fader) fader.FadeOut(fadeOutDuration);
+            if (ambience) ambience.FadeOut(fadeOutDuration);
             yield return new WaitForSeconds(fadeOutDuration);
             while (op.progress < 0.9f) yield return null;
             // Le ScreenFader de la scène suivante rouvre au noir.

@@ -89,8 +89,14 @@ namespace BrainVR.Intro
             var font = instructionText ? instructionText.font : null;
             if (font != null && !font.HasCharacter('✓', false, true)) doneMark = "OK";
 
-            Begin(0);
+            // Retour au monde blanc après un organe : le tutoriel déjà fait n'est pas rejoué
+            Begin(tutorialDoneThisSession ? StepChoose : 0);
         }
+
+        // Tutoriel déjà arrivé à « Choisir un organe » pendant cette session de jeu
+        static bool tutorialDoneThisSession;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetSession() => tutorialDoneThisSession = false;
 
         void Update()
         {
@@ -120,6 +126,7 @@ namespace BrainVR.Intro
         void Begin(int index)
         {
             Current = Mathf.Clamp(index, 0, steps.Length - 1);
+            if (Current >= StepChoose) tutorialDoneThisSession = true;
             if (rig)
             {
                 startPos = rig.position;

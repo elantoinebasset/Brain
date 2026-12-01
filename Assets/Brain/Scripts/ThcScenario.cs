@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 using Random = UnityEngine.Random;
 
 namespace BrainVR
@@ -27,6 +28,12 @@ namespace BrainVR
         [Min(0f)] public float delayAfter = 4f;
         [Tooltip("Durée d'affichage d'une alerte (s)")]
         [Min(0.5f)] public float alertDuration = 3.5f;
+        [Tooltip("Moment (s) où la voix off commence cette étape (-1 = pas de voix)")]
+        public float voiceStart = -1f;
+        [Tooltip("Moment (s) où la voix off finit cette étape")]
+        public float voiceEnd = -1f;
+        [Tooltip("Coupe la voix off entre voiceStart et voiceEnd (ex. alertes : on garde le picto et le bip, sans la voix)")]
+        public bool muteVoice;
     }
 
     /// <summary>
@@ -69,6 +76,12 @@ namespace BrainVR
         [Tooltip("On choisit de préférence les neurones à moins de cette distance du joueur (pour qu'on les voie)")]
         public float preferredRadius = 9f;
 
+        [Header("Voix off")]
+        [Tooltip("Voix de la 1re prise (« Prise 1 vf texte 2 X ») : les textes suivent voiceStart / voiceEnd")]
+        public AudioClip firstDoseVoice;
+        [Tooltip("Voix de la séquence 490 mg (« Prise 1 texte 3 X »)")]
+        public AudioClip maxDoseVoice;
+
         [Header("Séquence de texte (1re prise)")]
         [Tooltip("Index du texte pendant lequel les molécules entrent (« Regardez, il entre… »)")]
         public int entryGroupIndex = 1;
@@ -89,6 +102,12 @@ namespace BrainVR
         public float darkenDuration = 12f;
         [Tooltip("Densité du brouillard une fois tout noir (plus haut = on voit moins loin)")]
         public float darkFogDensity = 0.6f;
+
+        [Header("Fin : retour au monde blanc")]
+        [Tooltip("Scène chargée quand la séquence finale est terminée (vide = on reste dans le cerveau)")]
+        public string returnSceneName = "MondeBlanc";
+        [Tooltip("Durée du fondu au noir avant de changer de scène (s)")]
+        public float returnFadeDuration = 2f;
 
         [Header("Événements")]
         [Tooltip("Appelé quand la 1re molécule d'une prise se fixe (déclenche l'alerte)")]
@@ -162,7 +181,7 @@ namespace BrainVR
                 sequenceRunning = true;
                 waitingEntry = true;
                 if (state != null) state.Locked = true;
-                sequence.Play(Formatted(s));
+                sequence.Play(Formatted(s), 0.3f, firstDoseVoice);
             }
         }
 
@@ -195,9 +214,20 @@ namespace BrainVR
             waitingEntry = true;
             // Courte transition avant la séquence finale
             if (fader != null) fader.Dip();
+            bool voiced = maxDoseVoice != null && sequence != null;
+            if (voiced)
+            {
+                sequence.Play(new List<TextGroup>(), 0f); // arrête une éventuelle séquence en cours
+                sequence.StartVoice(maxDoseVoice);
+                foreach (var b in maxDoseBeats)
+                    if (b.muteVoice && b.voiceStart >= 0f) sequence.MuteVoiceRange(b.voiceStart, b.voiceEnd);
+            }
             for (int b = 0; b < maxDoseBeats.Count; b++)
             {
                 var beat = maxDoseBeats[b];
+                bool beatVoiced = voiced && beat.voiceStart >= 0f;
+                // Avec la voix : chaque étape démarre quand la voix y arrive
+                if (beatVoiced) while (sequence.VoiceTime < beat.voiceStart) yield return null;
                 string text = Fill(beat.text, s);
                 DoAction(beat.action);
                 bool last = b == maxDoseBeats.Count - 1;
@@ -205,17 +235,55 @@ namespace BrainVR
                 if (beat.isAlert)
                 {
                     if (alert != null) alert.Show(text, beat.flash, beat.sound, beat.alertDuration);
-                    yield return new WaitForSeconds(beat.alertDuration);
+                    if (!beatVoiced) yield return new WaitForSeconds(beat.alertDuration);
                 }
                 else if (sequence != null)
                 {
                     if (last) sequence.hideWhenFinished = false; // le message de fin reste affiché
-                    sequence.Play(new List<TextGroup> { new TextGroup { text = text, wordInterval = beat.wordInterval, delayAfter = beat.delayAfter } }, 0.1f);
-                    yield return null;
+                    var group = new TextGroup { text = text, wordInterval = beat.wordInterval, delayAfter = beat.delayAfter };
+                    if (beatVoiced)
+                    {
+                        group.voiceStart = beat.voiceStart;
+                        group.voiceEnd = beat.voiceEnd;
+                        // Le panneau reste affiché jusqu'à l'étape suivante (sauf pour la dernière)
+                        if (!last)
+                        {
+                            float next = maxDoseBeats[b + 1].voiceStart;
+                            group.delayAfter = next > beat.voiceEnd ? next - Mathf.Max(beat.voiceEnd, beat.voiceStart) : 0f;
+                        }
+                        sequence.PlayOnVoice(new List<TextGroup> { group });
+                    }
+                    else
+                    {
+                        sequence.Play(new List<TextGroup> { group }, 0.1f);
+                        yield return null;
+                    }
                     while (!sequence.IsFinished) yield return null;
                 }
                 else yield return new WaitForSeconds(5f);
             }
+            if (voiced) sequence.StopVoice();
+            yield return ReturnToHub();
+        }
+
+        // Fin : une fois le cerveau obscurci et le dernier texte lu, fondu au noir puis retour au monde blanc
+        IEnumerator ReturnToHub()
+        {
+            // Simulation terminée : débloque l'organe suivant dans le monde blanc
+            BrainVR.Intro.OrganProgress.MarkCompleted(SceneManager.GetActiveScene().name);
+            if (string.IsNullOrEmpty(returnSceneName) || !Application.CanStreamedLevelBeLoaded(returnSceneName))
+            {
+                if (!string.IsNullOrEmpty(returnSceneName))
+                    Debug.LogWarning($"[Cerveau VR] Scène « {returnSceneName} » absente du build : le joueur reste dans le cerveau.");
+                yield break;
+            }
+            var op = SceneManager.LoadSceneAsync(returnSceneName);
+            op.allowSceneActivation = false;
+            if (fader != null) fader.FadeOut(returnFadeDuration);
+            yield return new WaitForSeconds(returnFadeDuration + 0.2f);
+            while (op.progress < 0.9f) yield return null;
+            Debug.Log($"[Cerveau VR] Fin de simulation : retour à « {returnSceneName} ».");
+            op.allowSceneActivation = true; // le ScreenFader du monde blanc rouvre au noir
         }
 
         void DoAction(ThcAction action)
@@ -294,7 +362,9 @@ namespace BrainVR
                     title = (g.title ?? "").Replace("{dose}", dose).Replace("{joints}", j),
                     text = (g.text ?? "").Replace("{dose}", dose).Replace("{joints}", j),
                     wordInterval = g.wordInterval,
-                    delayAfter = g.delayAfter
+                    delayAfter = g.delayAfter,
+                    voiceStart = g.voiceStart,
+                    voiceEnd = g.voiceEnd
                 });
             return list;
         }
@@ -490,89 +560,125 @@ namespace BrainVR
         }
 
         // ---------------------------------------------------------------------
+        // Textes calés sur la voix off « Prise 1 texte 3 X » (voiceStart / voiceEnd en secondes dans le fichier)
         public static List<ThcBeat> DefaultMaxBeats() => new List<ThcBeat>
         {
-            new ThcBeat { text = "Vous avez choisi de consommer **{dose} mg de THC**, l'équivalent de **{joints}**.", delayAfter = 3f },
-            new ThcBeat { isAlert = true, flash = true, text = "EXPOSITION MASSIVE AU THC DÉTECTÉE !" },
-            new ThcBeat { text = "Vous avez choisi de consommer l'équivalent de **{joints}** en une seule fois, soit environ **{dose} mg de THC** " +
-                                 "présents dans le cannabis, sur la base de 49 mg par joint." },
-            new ThcBeat { text = "**Attention** : cette quantité représente le THC contenu dans les joints, " +
-                                 "et non la quantité réellement absorbée par votre organisme." },
-            new ThcBeat { action = ThcAction.FlotDeMolecules,
-                          text = "Elle pénètre dans votre organisme et atteint le cerveau, ici, elle agit directement sur le " +
+            new ThcBeat { voiceStart = 1.6f, voiceEnd = 10.0f, delayAfter = 1f,
+                          text = "Plongez au cœur de notre centre de contrôle.\n\n" +
+                                 "Vous avez choisi de consommer **{dose} mg de THC**, l'équivalent de **{joints}**." },
+            new ThcBeat { isAlert = true, flash = true, muteVoice = true, voiceStart = 11.0f, voiceEnd = 14.95f, alertDuration = 3.9f,
+                          text = "EXPOSITION MASSIVE AU THC DÉTECTÉE !" },
+            new ThcBeat { action = ThcAction.FlotDeMolecules, voiceStart = 15.2f, voiceEnd = 27.5f,
+                          text = "Le THC pénètre dans votre organisme et atteint le cerveau. Ici, cela agit directement sur le " +
                                  "**système endocannabinoïde**, un système naturel qui participe à la régulation de nombreuses fonctions cérébrales." },
-            new ThcBeat { isAlert = true, action = ThcAction.PerturbationMaximale, text = "ACTIVATION MASSIVE DES RÉCEPTEURS CANNABINOÏDES !" },
-            new ThcBeat { text = "Avec une exposition aussi importante, leur fonctionnement est fortement perturbé. " +
-                                 "La régulation de la libération des **neurotransmetteurs**, ces substances chimiques qui permettent " +
-                                 "aux neurones de communiquer entre eux, est bouleversée." },
-            new ThcBeat { text = "Le THC modifie notamment la libération du **glutamate** et du **GABA**, " +
-                                 "deux neurotransmetteurs essentiels à l'équilibre de l'activité cérébrale." },
-            new ThcBeat { isAlert = true, action = ThcAction.Eclairs, text = "PERTURBATION DE L'HIPPOCAMPE !" },
-            new ThcBeat { isAlert = true, text = "DYSFONCTIONNEMENT DU CORTEX PRÉFRONTAL !" },
-            new ThcBeat { text = "Cette région intervient dans la prise de décision, le raisonnement et le contrôle des comportements. " +
-                                 "Une exposition massive au THC peut fortement altérer ces fonctions. Le jugement devient moins fiable, " +
-                                 "l'attention diminue et la capacité à prendre des décisions est perturbée.", delayAfter = 5f },
-            new ThcBeat { isAlert = true, text = "PERTURBATION DES CIRCUITS MOTEURS !" },
-            new ThcBeat { isAlert = true, flash = true, alertDuration = 4.5f, text = "ATTENTION : INTOXICATION AIGUË AU THC !" },
-            new ThcBeat { text = "Une telle consommation en une seule fois expose à des effets intenses : confusion, panique, anxiété importante, " +
-                                 "accélération du rythme cardiaque, troubles de la perception et parfois hallucinations ou perte de connaissance.", delayAfter = 5f },
-            new ThcBeat { text = "Notre centre de contrôle est désormais fortement perturbé. " +
-                                 "Les communications entre les neurones ne fonctionnent plus normalement.", delayAfter = 4f },
-            new ThcBeat { action = ThcAction.Obscurite, delayAfter = 30f,
-                          text = "**Fin de simulation** : une exposition massive au THC peut entraîner une intoxication aiguë " +
+            new ThcBeat { isAlert = true, action = ThcAction.PerturbationMaximale, muteVoice = true, voiceStart = 27.5f, voiceEnd = 31.4f, alertDuration = 3.9f,
+                          text = "ACTIVATION MASSIVE DES RÉCEPTEURS CANNABINOÏDES !" },
+            new ThcBeat { voiceStart = 31.5f, voiceEnd = 38.9f,
+                          text = "Avec une exposition aussi importante, leur fonction est fortement perturbée. " +
+                                 "La régulation de la libération des **neurotransmetteurs**." },
+            new ThcBeat { voiceStart = 39.3f, voiceEnd = 45.5f,
+                          text = "Le THC modifie notamment la libération de **neurotransmetteurs** essentiels à l'équilibre de l'activité cérébrale." },
+            new ThcBeat { isAlert = true, action = ThcAction.Eclairs, muteVoice = true, voiceStart = 45.7f, voiceEnd = 49.7f, alertDuration = 4f,
+                          text = "PERTURBATION DE L'HIPPOCAMPE !" },
+            new ThcBeat { isAlert = true, muteVoice = true, voiceStart = 49.7f, voiceEnd = 52.72f, alertDuration = 3f,
+                          text = "DYSFONCTIONNEMENT DU CORTEX PRÉFRONTAL !" },
+            new ThcBeat { voiceStart = 52.9f, voiceEnd = 70.5f,
+                          text = "Cette région, qui intervient dans la prise de décision, le raisonnement et le contrôle des comportements, " +
+                                 "subit une exposition massive au THC, altérant fortement ses fonctions. Le jugement devient alors moins fiable, " +
+                                 "l'attention diminue et la capacité à prendre des décisions est perturbée." },
+            new ThcBeat { isAlert = true, muteVoice = true, voiceStart = 70.6f, voiceEnd = 75.3f, alertDuration = 4.7f,
+                          text = "PERTURBATION DES CIRCUITS MOTEURS !" },
+            new ThcBeat { isAlert = true, flash = true, muteVoice = true, voiceStart = 75.3f, voiceEnd = 78.48f, alertDuration = 3.2f,
+                          text = "ATTENTION : INTOXICATION AIGUË AU THC !" },
+            new ThcBeat { voiceStart = 78.6f, voiceEnd = 91.3f,
+                          text = "Une telle consommation en une seule fois expose à des effets intenses : confusion, panique, anxiété importante, " +
+                                 "accélération du rythme cardiaque, troubles de la perception et parfois hallucinations ou perte de conscience." },
+            new ThcBeat { voiceStart = 93.0f, voiceEnd = 99.2f,
+                          text = "Notre centre de contrôle est désormais fortement perturbé, " +
+                                 "les communications entre les neurones ne fonctionnent plus normalement." },
+            new ThcBeat { action = ThcAction.Obscurite, voiceStart = 101.0f, voiceEnd = 109.2f, delayAfter = 30f,
+                          text = "**Fin de la simulation** : une exposition massive au THC peut entraîner une intoxication aiguë " +
                                  "et nécessite une vigilance médicale." },
         };
 
+        // Textes calés sur la voix off « Prise 1 vf texte 2 X »
         public static List<TextGroup> DefaultGroups() => new List<TextGroup>
         {
             new TextGroup
             {
                 title = "Consommation de THC",
                 text = "Vous avez choisi de consommer **{dose} mg de THC**, l'équivalent de **{joints}**.",
-                wordInterval = 0.12f, delayAfter = 3f
+                voiceStart = 0f, voiceEnd = 6.4f, delayAfter = 1f
             },
             new TextGroup
             {
-                text = "Regardez, il entre dans le cerveau, agissant directement sur le **système endocannabinoïde**, " +
+                text = "Désormais, il entre dans le cerveau, agissant directement sur le **système endocannabinoïde**, " +
                        "un système naturel qui participe à la régulation de nombreuses fonctions cérébrales.",
-                wordInterval = 0.12f, delayAfter = 4f
+                voiceStart = 7.5f, voiceEnd = 17.6f, delayAfter = 1f
             },
             new TextGroup
             {
                 text = "Le THC se fixe maintenant sur les **récepteurs** présents à la surface des neurones. " +
-                       "Normalement, ces récepteurs sont activés par des molécules produites naturellement par notre organisme, " +
-                       "comme l'**anandamide**.",
-                wordInterval = 0.12f, delayAfter = 4f
+                       "Normalement, ces récepteurs sont activés par des molécules produites naturellement par notre organisme.",
+                voiceStart = 17.7f, voiceEnd = 27.5f, delayAfter = 1f
             },
             new TextGroup
             {
                 text = "Ces récepteurs permettent notamment de réguler la libération des **neurotransmetteurs**, " +
                        "les substances chimiques qui transmettent les informations entre les neurones.",
-                wordInterval = 0.12f, delayAfter = 4f
+                voiceStart = 27.6f, voiceEnd = 36.6f, delayAfter = 1f
             },
             new TextGroup
             {
                 text = "Dès lors que le THC se fixe sur les récepteurs, il perturbe cette régulation. " +
                        "Il modifie alors la libération de neurotransmetteurs, qui jouent un rôle essentiel dans l'activité cérébrale.",
-                wordInterval = 0.12f, delayAfter = 4f
+                voiceStart = 37.6f, voiceEnd = 49.7f, delayAfter = 1f
             },
             new TextGroup
             {
                 text = "Vous avez désormais du mal à **mémoriser** de nouvelles informations.",
-                wordInterval = 0.12f, delayAfter = 4f
+                voiceStart = 50.7f, voiceEnd = 53.6f, delayAfter = 1f
             },
             new TextGroup
             {
                 text = "Au niveau du **cortex préfrontal**, qui intervient dans la concentration, la prise de décision et le raisonnement, " +
                        "le cannabis peut diminuer les capacités d'attention et ralentir certaines fonctions cognitives.",
-                wordInterval = 0.12f, delayAfter = 4f
+                voiceStart = 53.7f, voiceEnd = 65.1f, delayAfter = 1f
             },
             new TextGroup
             {
-                text = "Et ici, voici le **cervelet** et des circuits moteurs, le THC peut perturber la coordination des mouvements, " +
+                text = "Et ici, voilà le **cervelet** et les circuits moteurs. Le THC peut perturber la coordination des mouvements, " +
                        "l'équilibre et les réflexes.",
-                wordInterval = 0.12f, delayAfter = 5f
+                voiceStart = 66.3f, voiceEnd = 75.2f, delayAfter = 5f
             },
         };
+
+#if UNITY_EDITOR
+        // Remet les textes calés sur la voix off et branche les fichiers de Assets/voices
+        // (les textes déjà enregistrés dans la scène remplacent ceux du code : il faut passer par ici une fois).
+        [ContextMenu("Appliquer les textes et la voix off")]
+        void ApplyVoiceOver()
+        {
+            const string dir = "Assets/voices/";
+            UnityEditor.Undo.RecordObject(this, "Voix off");
+            groups = DefaultGroups();
+            maxDoseBeats = DefaultMaxBeats();
+            firstDoseVoice = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(dir + "Prise 1 vf texte 2 X.wav");
+            maxDoseVoice = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(dir + "Prise 1 texte 3 X.wav");
+            UnityEditor.EditorUtility.SetDirty(this);
+
+            var seq = sequence != null ? sequence : FindFirstObjectByType<TextSequence>(FindObjectsInactive.Include);
+            if (seq != null)
+            {
+                UnityEditor.Undo.RecordObject(seq, "Voix off");
+                seq.groups = TextSequence.DefaultIntroGroups();
+                seq.voice = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(dir + "Prise 1 vf texte 1 X.wav");
+                UnityEditor.EditorUtility.SetDirty(seq);
+            }
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+            Debug.Log($"[Cerveau VR] Voix off appliquée (1re prise : {(firstDoseVoice ? "ok" : "MANQUANTE")}, " +
+                      $"490 mg : {(maxDoseVoice ? "ok" : "MANQUANTE")}, accueil : {(seq != null && seq.voice ? "ok" : "MANQUANTE")}).");
+        }
+#endif
     }
 }

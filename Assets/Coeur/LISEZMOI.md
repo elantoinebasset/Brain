@@ -29,7 +29,9 @@ Fixe dans le décor, à droite du panneau de textes : tracé ECG vert (ondes P, 
 bip à chaque battement, alarmes TACHYCARDIE / ARYTHMIE / ASYSTOLIE.
 
 ## Entrer dans le cœur
-Le cœur fait ~10 m et flotte, son centre à hauteur des yeux (sol invisible, on ne peut pas tomber).
+Le cœur fait ~10 m et flotte, son centre à hauteur des yeux — il traverse le sol.
+Le **sol** est une grille rouge semi-transparente (cases de 1 m, `Materials/Sol_coeur.mat`) : on voit où marcher,
+sans impression de vide ou de chute, et le bas du cœur reste visible à travers.
 On **marche simplement dedans** : la paroi ne bloque pas le joueur, et une copie retournée du modèle
 (`Coeur (paroi interieure)`) montre le cœur de l'intérieur. Mêmes effets dedans et dehors :
 - la paroi se contracte à chaque battement, la **lumière intérieure flambe en rouge** et un **jet de sang**

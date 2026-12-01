@@ -1230,7 +1230,11 @@ namespace BrainVR.EditorTools
             Undo.RegisterCreatedObjectUndo(seqGo, "Sequence de textes");
             var seq = seqGo.AddComponent<TextSequence>();
             if (savedSequence != null) EditorJsonUtility.FromJsonOverwrite(savedSequence, seq);
-            else seq.groups = DefaultGroups();
+            else
+            {
+                seq.groups = TextSequence.DefaultIntroGroups();
+                seq.voice = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/voices/Prise 1 vf texte 1 X.wav");
+            }
             seq.panel = go;
             seq.textField = text;
 
@@ -1242,31 +1246,6 @@ namespace BrainVR.EditorTools
             EditorSceneManager.MarkSceneDirty(go.scene);
             Selection.activeGameObject = seqGo;
         }
-
-        static List<TextGroup> DefaultGroups() => new List<TextGroup>
-        {
-            new TextGroup
-            {
-                title = "Bienvenue dans le cerveau !",
-                text = "Le cerveau est un organe essentiel du système nerveux central, situé dans la boîte crânienne.\n\n" +
-                       "Il est composé de milliards de neurones qui communiquent entre eux grâce à des signaux électriques et chimiques.",
-                wordInterval = 0.12f, delayAfter = 5f
-            },
-            new TextGroup
-            {
-                text = "Divisé en plusieurs parties, dont les principales sont le cerveau, le cervelet et le tronc cérébral, " +
-                       "il assure le contrôle des mouvements volontaires, la mémoire, le langage, les émotions, les sensations " +
-                       "et les fonctions vitales comme la respiration et le rythme cardiaque.",
-                wordInterval = 0.12f, delayAfter = 5f
-            },
-            new TextGroup
-            {
-                text = "Vous allez désormais consommer une certaine quantité de cannabis . Celui-ci contient une molécule " +
-                       "psychoactive appelée **THC**, ou **tétrahydrocannabinol**. Vous allez absorber **49 mg** de cette " +
-                       "substance l’équivalent d’environ un joint. Puis vous passerez à **490 mg**, l’équivalent de 10 joints.",
-                wordInterval = 0.12f, delayAfter = 6f
-            },
-        };
 
         static void CreateDust(Transform root, Material mat)
         {

@@ -10580,21 +10580,37 @@ MonoBehaviour:
       dans la bo\xEEte cr\xE2nienne.\n\nIl est compos\xE9 de milliards de neurones
       qui communiquent entre eux gr\xE2ce \xE0 des signaux \xE9lectriques et chimiques."
     wordInterval: 0.12
-    delayAfter: 5
+    delayAfter: 1
+    voiceStart: 0
+    voiceEnd: 12
   - title: 
     text: "Divis\xE9 en plusieurs parties, dont les principales sont le cerveau,
       le cervelet et le tronc c\xE9r\xE9bral, il assure le contr\xF4le des mouvements
       volontaires, la m\xE9moire, le langage, les \xE9motions, les sensations et
-      les fonctions vitales comme la respiration et le rythme cardiaque."
+      les fonctions vitales telles que la respiration et le rythme cardiaque."
     wordInterval: 0.12
-    delayAfter: 5
+    delayAfter: 1
+    voiceStart: 13.3
+    voiceEnd: 30.4
   - title: 
-    text: "Vous allez d\xE9sormais consommer une certaine quantit\xE9 de cannabis
-      . Celui-ci contient une mol\xE9cule psychoactive appel\xE9e **THC**, ou **t\xE9trahydrocannabinol**.
-      Vous allez absorber **49 mg** de cette substance l\u2019\xE9quivalent d\u2019environ
+    text: "Il re\xE7oit, analyse et transmet les informations provenant du corps
+      et de l'environnement."
+    wordInterval: 0.12
+    delayAfter: 4
+    voiceStart: 31.5
+    voiceEnd: 36.7
+  - title: 
+    text: "Vous allez d\xE9sormais consommer une certaine quantit\xE9 de cannabis.
+      Celui-ci contient une mol\xE9cule psychoactive appel\xE9e **THC**, ou **t\xE9trahydrocannabinol**.
+      Vous allez absorber **49 mg** de cette substance, l\u2019\xE9quivalent d\u2019environ
       un joint. Puis vous passerez \xE0 **490 mg**, l\u2019\xE9quivalent de 10 joints."
     wordInterval: 0.12
     delayAfter: 6
+    voiceStart: -1
+    voiceEnd: -1
+  voice: {fileID: 8300000, guid: 4a83f21d63054324e8e6a7028d700910, type: 3}
+  voiceSource: {fileID: 0}
+  voiceVolume: 1
   onGroupStarted:
     m_PersistentCalls:
       m_Calls: []
@@ -12649,63 +12665,84 @@ MonoBehaviour:
   blockedFractionPerDose: 0.06
   minBlockedPerDose: 2
   preferredRadius: 9
+  firstDoseVoice: {fileID: 8300000, guid: 95ed8b5af0b4693478f7b86f3d6b5c4d, type: 3}
+  maxDoseVoice: {fileID: 8300000, guid: 73b0f6d1139c91040a354f94eec91524, type: 3}
   entryGroupIndex: 1
   groups:
   - title: Consommation de THC
     text: "Vous avez choisi de consommer **{dose} mg de THC**, l'\xE9quivalent de
       **{joints}**."
     wordInterval: 0.12
-    delayAfter: 3
+    delayAfter: 1
+    voiceStart: 0
+    voiceEnd: 6.4
   - title: 
-    text: "Regardez, il entre dans le cerveau, agissant directement sur le **syst\xE8me
+    text: "D\xE9sormais, il entre dans le cerveau, agissant directement sur le **syst\xE8me
       endocannabino\xEFde**, un syst\xE8me naturel qui participe \xE0 la r\xE9gulation
       de nombreuses fonctions c\xE9r\xE9brales."
     wordInterval: 0.12
-    delayAfter: 4
+    delayAfter: 1
+    voiceStart: 7.5
+    voiceEnd: 17.6
   - title: 
     text: "Le THC se fixe maintenant sur les **r\xE9cepteurs** pr\xE9sents \xE0 la
       surface des neurones. Normalement, ces r\xE9cepteurs sont activ\xE9s par des
-      mol\xE9cules produites naturellement par notre organisme, comme l'**anandamide**."
+      mol\xE9cules produites naturellement par notre organisme."
     wordInterval: 0.12
-    delayAfter: 4
+    delayAfter: 1
+    voiceStart: 17.7
+    voiceEnd: 27.5
   - title: 
     text: "Ces r\xE9cepteurs permettent notamment de r\xE9guler la lib\xE9ration
       des **neurotransmetteurs**, les substances chimiques qui transmettent les informations
       entre les neurones."
     wordInterval: 0.12
-    delayAfter: 4
+    delayAfter: 1
+    voiceStart: 27.6
+    voiceEnd: 36.6
   - title: 
     text: "D\xE8s lors que le THC se fixe sur les r\xE9cepteurs, il perturbe cette
       r\xE9gulation. Il modifie alors la lib\xE9ration de neurotransmetteurs, qui
       jouent un r\xF4le essentiel dans l'activit\xE9 c\xE9r\xE9brale."
     wordInterval: 0.12
-    delayAfter: 4
+    delayAfter: 1
+    voiceStart: 37.6
+    voiceEnd: 49.7
   - title: 
     text: "Vous avez d\xE9sormais du mal \xE0 **m\xE9moriser** de nouvelles informations."
     wordInterval: 0.12
-    delayAfter: 4
+    delayAfter: 1
+    voiceStart: 50.7
+    voiceEnd: 53.6
   - title: 
     text: "Au niveau du **cortex pr\xE9frontal**, qui intervient dans la concentration,
       la prise de d\xE9cision et le raisonnement, le cannabis peut diminuer les capacit\xE9s
       d'attention et ralentir certaines fonctions cognitives."
     wordInterval: 0.12
-    delayAfter: 4
+    delayAfter: 1
+    voiceStart: 53.7
+    voiceEnd: 65.1
   - title: 
-    text: "Et ici, voici le **cervelet** et des circuits moteurs, le THC peut perturber
-      la coordination des mouvements, l'\xE9quilibre et les r\xE9flexes."
+    text: "Et ici, voil\xE0 le **cervelet** et les circuits moteurs. Le THC peut
+      perturber la coordination des mouvements, l'\xE9quilibre et les r\xE9flexes."
     wordInterval: 0.12
     delayAfter: 5
+    voiceStart: 66.3
+    voiceEnd: 75.2
   perturbationBeforeMax: 0.7
   maxDoseBeats:
-  - text: "Vous avez choisi de consommer **{dose} mg de THC**, l'\xE9quivalent de
-      **{joints}**."
+  - text: "Plongez au c\u0153ur de notre centre de contr\xF4le.\n\nVous avez choisi
+      de consommer **{dose} mg de THC**, l'\xE9quivalent de **{joints}**."
     isAlert: 0
     flash: 0
     sound: {fileID: 0}
     action: 0
     wordInterval: 0.12
-    delayAfter: 3
+    delayAfter: 1
     alertDuration: 3.5
+    voiceStart: 1.6
+    voiceEnd: 10
+    muteVoice: 0
   - text: "EXPOSITION MASSIVE AU THC D\xC9TECT\xC9E !"
     isAlert: 1
     flash: 1
@@ -12713,29 +12750,13 @@ MonoBehaviour:
     action: 0
     wordInterval: 0.12
     delayAfter: 4
-    alertDuration: 3.5
-  - text: "Vous avez choisi de consommer l'\xE9quivalent de **{joints}** en une seule
-      fois, soit environ **{dose} mg de THC** pr\xE9sents dans le cannabis, sur la
-      base de 49 mg par joint."
-    isAlert: 0
-    flash: 0
-    sound: {fileID: 0}
-    action: 0
-    wordInterval: 0.12
-    delayAfter: 4
-    alertDuration: 3.5
-  - text: "**Attention** : cette quantit\xE9 repr\xE9sente le THC contenu dans les
-      joints, et non la quantit\xE9 r\xE9ellement absorb\xE9e par votre organisme."
-    isAlert: 0
-    flash: 0
-    sound: {fileID: 0}
-    action: 0
-    wordInterval: 0.12
-    delayAfter: 4
-    alertDuration: 3.5
-  - text: "Elle p\xE9n\xE8tre dans votre organisme et atteint le cerveau, ici, elle
-      agit directement sur le **syst\xE8me endocannabino\xEFde**, un syst\xE8me naturel
-      qui participe \xE0 la r\xE9gulation de nombreuses fonctions c\xE9r\xE9brales."
+    alertDuration: 3.9
+    voiceStart: 11
+    voiceEnd: 14.95
+    muteVoice: 1
+  - text: "Le THC p\xE9n\xE8tre dans votre organisme et atteint le cerveau. Ici,
+      cela agit directement sur le **syst\xE8me endocannabino\xEFde**, un syst\xE8me
+      naturel qui participe \xE0 la r\xE9gulation de nombreuses fonctions c\xE9r\xE9brales."
     isAlert: 0
     flash: 0
     sound: {fileID: 0}
@@ -12743,6 +12764,9 @@ MonoBehaviour:
     wordInterval: 0.12
     delayAfter: 4
     alertDuration: 3.5
+    voiceStart: 15.2
+    voiceEnd: 27.5
+    muteVoice: 0
   - text: "ACTIVATION MASSIVE DES R\xC9CEPTEURS CANNABINO\xCFDES !"
     isAlert: 1
     flash: 0
@@ -12750,11 +12774,12 @@ MonoBehaviour:
     action: 2
     wordInterval: 0.12
     delayAfter: 4
-    alertDuration: 3.5
-  - text: "Avec une exposition aussi importante, leur fonctionnement est fortement
-      perturb\xE9. La r\xE9gulation de la lib\xE9ration des **neurotransmetteurs**,
-      ces substances chimiques qui permettent aux neurones de communiquer entre eux,
-      est boulevers\xE9e."
+    alertDuration: 3.9
+    voiceStart: 27.5
+    voiceEnd: 31.4
+    muteVoice: 1
+  - text: "Avec une exposition aussi importante, leur fonction est fortement perturb\xE9e.
+      La r\xE9gulation de la lib\xE9ration des **neurotransmetteurs**."
     isAlert: 0
     flash: 0
     sound: {fileID: 0}
@@ -12762,8 +12787,11 @@ MonoBehaviour:
     wordInterval: 0.12
     delayAfter: 4
     alertDuration: 3.5
-  - text: "Le THC modifie notamment la lib\xE9ration du **glutamate** et du **GABA**,
-      deux neurotransmetteurs essentiels \xE0 l'\xE9quilibre de l'activit\xE9 c\xE9r\xE9brale."
+    voiceStart: 31.5
+    voiceEnd: 38.9
+    muteVoice: 0
+  - text: "Le THC modifie notamment la lib\xE9ration de **neurotransmetteurs** essentiels
+      \xE0 l'\xE9quilibre de l'activit\xE9 c\xE9r\xE9brale."
     isAlert: 0
     flash: 0
     sound: {fileID: 0}
@@ -12771,6 +12799,9 @@ MonoBehaviour:
     wordInterval: 0.12
     delayAfter: 4
     alertDuration: 3.5
+    voiceStart: 39.3
+    voiceEnd: 45.5
+    muteVoice: 0
   - text: PERTURBATION DE L'HIPPOCAMPE !
     isAlert: 1
     flash: 0
@@ -12778,7 +12809,10 @@ MonoBehaviour:
     action: 3
     wordInterval: 0.12
     delayAfter: 4
-    alertDuration: 3.5
+    alertDuration: 4
+    voiceStart: 45.7
+    voiceEnd: 49.7
+    muteVoice: 1
   - text: "DYSFONCTIONNEMENT DU CORTEX PR\xC9FRONTAL !"
     isAlert: 1
     flash: 0
@@ -12786,18 +12820,24 @@ MonoBehaviour:
     action: 0
     wordInterval: 0.12
     delayAfter: 4
-    alertDuration: 3.5
-  - text: "Cette r\xE9gion intervient dans la prise de d\xE9cision, le raisonnement
-      et le contr\xF4le des comportements. Une exposition massive au THC peut fortement
-      alt\xE9rer ces fonctions. Le jugement devient moins fiable, l'attention diminue
-      et la capacit\xE9 \xE0 prendre des d\xE9cisions est perturb\xE9e."
+    alertDuration: 3
+    voiceStart: 49.7
+    voiceEnd: 52.72
+    muteVoice: 1
+  - text: "Cette r\xE9gion, qui intervient dans la prise de d\xE9cision, le raisonnement
+      et le contr\xF4le des comportements, subit une exposition massive au THC, alt\xE9rant
+      fortement ses fonctions. Le jugement devient alors moins fiable, l'attention
+      diminue et la capacit\xE9 \xE0 prendre des d\xE9cisions est perturb\xE9e."
     isAlert: 0
     flash: 0
     sound: {fileID: 0}
     action: 0
     wordInterval: 0.12
-    delayAfter: 5
+    delayAfter: 4
     alertDuration: 3.5
+    voiceStart: 52.9
+    voiceEnd: 70.5
+    muteVoice: 0
   - text: PERTURBATION DES CIRCUITS MOTEURS !
     isAlert: 1
     flash: 0
@@ -12805,7 +12845,10 @@ MonoBehaviour:
     action: 0
     wordInterval: 0.12
     delayAfter: 4
-    alertDuration: 3.5
+    alertDuration: 4.7
+    voiceStart: 70.6
+    voiceEnd: 75.3
+    muteVoice: 1
   - text: "ATTENTION : INTOXICATION AIGU\xCB AU THC !"
     isAlert: 1
     flash: 1
@@ -12813,19 +12856,25 @@ MonoBehaviour:
     action: 0
     wordInterval: 0.12
     delayAfter: 4
-    alertDuration: 4.5
+    alertDuration: 3.2
+    voiceStart: 75.3
+    voiceEnd: 78.48
+    muteVoice: 1
   - text: "Une telle consommation en une seule fois expose \xE0 des effets intenses
       : confusion, panique, anxi\xE9t\xE9 importante, acc\xE9l\xE9ration du rythme
       cardiaque, troubles de la perception et parfois hallucinations ou perte de
-      connaissance."
+      conscience."
     isAlert: 0
     flash: 0
     sound: {fileID: 0}
     action: 0
     wordInterval: 0.12
-    delayAfter: 5
+    delayAfter: 4
     alertDuration: 3.5
-  - text: "Notre centre de contr\xF4le est d\xE9sormais fortement perturb\xE9. Les
+    voiceStart: 78.6
+    voiceEnd: 91.3
+    muteVoice: 0
+  - text: "Notre centre de contr\xF4le est d\xE9sormais fortement perturb\xE9, les
       communications entre les neurones ne fonctionnent plus normalement."
     isAlert: 0
     flash: 0
@@ -12834,7 +12883,10 @@ MonoBehaviour:
     wordInterval: 0.12
     delayAfter: 4
     alertDuration: 3.5
-  - text: "**Fin de simulation** : une exposition massive au THC peut entra\xEEner
+    voiceStart: 93
+    voiceEnd: 99.2
+    muteVoice: 0
+  - text: "**Fin de la simulation** : une exposition massive au THC peut entra\xEEner
       une intoxication aigu\xEB et n\xE9cessite une vigilance m\xE9dicale."
     isAlert: 0
     flash: 0
@@ -12843,10 +12895,15 @@ MonoBehaviour:
     wordInterval: 0.12
     delayAfter: 30
     alertDuration: 3.5
+    voiceStart: 101
+    voiceEnd: 109.2
+    muteVoice: 0
   floodFraction: 0.5
   floodMolecules: 50
   darkenDuration: 12
   darkFogDensity: 0.6
+  returnSceneName: MondeBlanc
+  returnFadeDuration: 2
   onMoleculesBound:
     m_PersistentCalls:
       m_Calls: []
@@ -17651,8 +17708,15 @@ MonoBehaviour:
   visibleDuration: {x: 5, y: 10}
   appearTime: 0.6
   distanceRange: {x: 3, y: 6}
-  maxAngleFromView: 40
-  heightRange: {x: -1, y: 0}
+  viewportMargin: 0.15
+  avoidCenter: 0
+  fogOnAppear: 1
+  fogOnVanish: 1
+  fogMaterial: {fileID: 0}
+  fogColor: {r: 0.85, g: 0.72, b: 1, a: 0.4}
+  fogParticles: 22
+  fogLifetime: {x: 1.4, y: 2.2}
+  fogSize: 1
 --- !u!4 &1780687335
 Transform:
   m_ObjectHideFlags: 0
@@ -17696,8 +17760,15 @@ MonoBehaviour:
   visibleDuration: {x: 5, y: 8}
   appearTime: 0.6
   distanceRange: {x: 3, y: 5}
-  maxAngleFromView: 40
-  heightRange: {x: -1, y: 0}
+  viewportMargin: 0.15
+  avoidCenter: 0
+  fogOnAppear: 1
+  fogOnVanish: 1
+  fogMaterial: {fileID: 0}
+  fogColor: {r: 0.85, g: 0.72, b: 1, a: 0.4}
+  fogParticles: 22
+  fogLifetime: {x: 1.4, y: 2.2}
+  fogSize: 1
 --- !u!1001 &1781095390
 PrefabInstance:
   m_ObjectHideFlags: 0

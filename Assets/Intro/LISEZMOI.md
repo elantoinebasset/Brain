@@ -57,6 +57,8 @@ Pour un autre nom de scène : objet **Hub (choix)** → composant **HubSelector*
 ## Fichiers
 - `Scripts/IntroFlow.cs` — déroulé de l'intro (menu → chargement → n'importe quel bouton → MondeBlanc)
 - `Scripts/HubTutorial.cs` — tutoriel du monde blanc (étapes qui se cochent)
+- `Scripts/HubAmbience.cs` — musique d'ambiance calme du monde blanc (fondu à l'arrivée et au départ)
+- `Editor/HubAmbienceGenerator.cs` — compose `Audio/Ambiance_monde_blanc.wav` (boucle de 60 s) ; **Tools > Intro VR > Recomposer la musique du monde blanc**
 - `Scripts/HubSelector.cs` — choix du thème dans le monde blanc (tableaux XR, « Bientôt disponible », chargement)
 - `Editor/IntroSceneBuilder.cs` — construit la scène Intro + ordre du build
 - `Editor/HubSceneBuilder.cs` — construit la scène MondeBlanc (monde blanc, tableaux, étiquettes)

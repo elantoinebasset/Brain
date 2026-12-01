@@ -108,10 +108,9 @@ namespace BrainVR.Coeur.EditorTools
             RenderSettings.fogDensity = 0.035f;
             RenderSettings.reflectionIntensity = 0.15f; // sinon le sol reflète le ciel par défaut (gris clair)
 
-            // Sol invisible (collider seulement) : le cœur flotte dans l'espace rouge, on marche quand même en sécurité
-            var floor = new GameObject("Sol (invisible)").AddComponent<BoxCollider>();
-            floor.transform.position = new Vector3(0f, -0.05f, 0f);
-            floor.size = new Vector3(120f, 0.1f, 120f);
+            // Sol visible : grille rouge semi-transparente (on voit où marcher, sans impression de vide ou de chute),
+            // le bas du cœur reste visible à travers. Le brouillard l'efface au loin.
+            BuildFloor();
 
             // --- Le cœur géant : ~10 m, il flotte, son centre à hauteur des yeux ; on peut entrer dedans ---
             var heartRoot = new GameObject("Coeur");
@@ -163,12 +162,14 @@ namespace BrainVR.Coeur.EditorTools
             var monitor = BuildMonitor(cam, beat);
 
             // --- Crédits du modèle (licence CC BY-NC : attribution obligatoire) ---
-            var credit = B.MakeCanvas("Credits - modele coeur", null, new Vector3(0f, 0.25f, 1.6f), 0f, new Vector2(1400f, 120f), cam);
-            credit.rotation = Quaternion.Euler(60f, 0f, 0f);
-            credit.localScale = Vector3.one * 0.0006f;
+            // Discret : petit, pâle, posé à plat au sol derrière le joueur au départ (hors du champ de vision),
+            // lisible quand on se retourne.
+            var credit = B.MakeCanvas("Credits - modele coeur", null, new Vector3(0f, 0.01f, -1.3f), 0f, new Vector2(1400f, 120f), cam);
+            credit.rotation = Quaternion.Euler(90f, 180f, 0f);
+            credit.localScale = Vector3.one * 0.0004f; // 56 cm de large
             var creditText = B.Label("Texte", credit, Vector2.zero, new Vector2(1400f, 120f),
-                "Modèle 3D « heart » par rbproduction160 (Sketchfab) — licence CC BY-NC 4.0", 40);
-            creditText.color = new Color(1f, 1f, 1f, 0.45f);
+                "Modèle 3D « heart » par rbproduction160 (Sketchfab) — licence CC BY-NC 4.0", 34);
+            creditText.color = new Color(1f, 1f, 1f, 0.3f);
 
             // --- Sons d'Antoine (BrainAudio ne se crée tout seul que dans le cerveau) ---
             new GameObject("Sons (BrainAudio)").AddComponent<BrainAudio>();
@@ -375,6 +376,9 @@ namespace BrainVR.Coeur.EditorTools
             return interior;
         }
 
+        /// <summary>Distance entre les yeux du joueur (au départ) et le panneau de textes, dehors (m). Avant : ~2,1 m.</summary>
+        const float PanelDistance = 1.45f;
+
         /// <summary>
         /// Panneaux fixes comme dans le cerveau (ils ne suivent pas le joueur) : dehors, devant le cœur, à leur place
         /// d'origine (même place que dans le cerveau par rapport au joueur) ; dedans, regroupés au centre du cœur.
@@ -408,11 +412,13 @@ namespace BrainVR.Coeur.EditorTools
             var panel = Get("Panneau - Textes");
             var gauge = Get("HUD - Consommation");
             var block = Get("Consommation");
-            // Dehors : textes, jauge et bloc à leur place d'origine (copiée du cerveau) ; moniteur à droite du panneau
-            Add(panel, panel ? panel.position : Vector3.zero, new Vector3(0f, 0.25f, 1.6f), true);
+            // Dehors : jauge et bloc à leur place d'origine (copiée du cerveau). Le panneau de textes est rapproché
+            // (même direction, à PanelDistance des yeux) pour être lisible dès l'arrivée ; moniteur à droite du panneau
+            var panelPos = panel ? eyeOut + (panel.position - eyeOut).normalized * PanelDistance : Vector3.zero;
+            Add(panel, panelPos, new Vector3(0f, 0.25f, 1.6f), true);
             Add(gauge, gauge ? gauge.position : Vector3.zero, new Vector3(-1.05f, 0.55f, 1.3f), true);
             Add(block, block ? block.position : Vector3.zero, new Vector3(0.5f, -0.5f, 0.9f), true);
-            Add(monitor, panel ? panel.position + new Vector3(1.25f, -0.15f, -0.1f) : new Vector3(1.2f, 1.3f, 2f), new Vector3(1.1f, -0.15f, 1.2f), false);
+            Add(monitor, panel ? panelPos + new Vector3(0.78f, -0.15f, 0.05f) : new Vector3(1.2f, 1.3f, 2f), new Vector3(1.1f, -0.15f, 1.2f), false);
             placement.items = items.ToArray();
         }
 
@@ -495,6 +501,99 @@ namespace BrainVR.Coeur.EditorTools
 
         // ---------------------------------------------------------------------
         // Matériaux
+        /// <summary>Taille du sol (m) : la zone où le joueur peut marcher (collider + grille visible).</summary>
+        const float FloorSize = 120f;
+
+        static void BuildFloor()
+        {
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); // plan de 10 m → mis à l'échelle
+            floor.name = "Sol";
+            Object.DestroyImmediate(floor.GetComponent<MeshCollider>());
+            floor.transform.position = new Vector3(0f, 0.002f, 0f);
+            floor.transform.localScale = new Vector3(FloorSize / 10f, 1f, FloorSize / 10f);
+            var r = floor.GetComponent<MeshRenderer>();
+            r.sharedMaterial = FloorMaterial();
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            // Collider à part (boîte fine sous la grille) : même sol qu'avant pour le XR Origin
+            var col = floor.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, -0.052f, 0f); // dessus de la boîte à y = 0, comme l'ancien sol invisible
+            col.size = new Vector3(10f, 0.1f, 10f);
+        }
+
+        static Material FloorMaterial()
+        {
+            B.EnsureFolder(Dir, "Materials");
+            string path = MatDir + "/Sol_coeur.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Sol_coeur" };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            var grid = FloorGridTexture();
+            // URP Lit en transparent (alpha) : on voit le bas du cœur sous le sol
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            mat.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+
+            mat.SetTexture("_BaseMap", grid);
+            mat.SetTextureScale("_BaseMap", new Vector2(FloorSize, FloorSize)); // UV 0..1 sur tout le plan → 1 case = 1 m
+            mat.SetColor("_BaseColor", new Color(0.55f, 0.08f, 0.13f, 1f));
+            mat.SetFloat("_Smoothness", 0.6f);
+            mat.SetFloat("_Metallic", 0f);
+            // Lignes de la grille légèrement lumineuses (crimson), discrètes avec le bloom
+            mat.EnableKeyword("_EMISSION");
+            mat.SetTexture("_EmissionMap", grid);
+            mat.SetColor("_EmissionColor", Crimson * 0.45f);
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
+            return mat;
+        }
+
+        /// <summary>Case de grille (1 m) : fond sombre peu opaque, bord clair et opaque. Générée une seule fois.</summary>
+        static Texture2D FloorGridTexture()
+        {
+            string outPath = MatDir + "/Sol_coeur_grille.png";
+            if (!File.Exists(outPath))
+            {
+                const int N = 256;
+                const float line = 3f, glow = 10f;
+                var pix = new Color[N * N];
+                for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    // distance au bord de la case le plus proche (la texture se répète)
+                    float d = Mathf.Min(Mathf.Min(x, N - 1 - x), Mathf.Min(y, N - 1 - y));
+                    float l = d < line ? 1f : Mathf.Exp(-(d - line) / glow) * 0.35f;
+                    pix[y * N + x] = new Color(l, l, l, Mathf.Lerp(0.3f, 0.95f, l));
+                }
+                var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+                tex.SetPixels(pix);
+                tex.Apply();
+                File.WriteAllBytes(outPath, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(outPath);
+                if (AssetImporter.GetAtPath(outPath) is TextureImporter ti)
+                {
+                    ti.alphaIsTransparency = true;
+                    ti.wrapMode = TextureWrapMode.Repeat;
+                    ti.mipmapEnabled = true;
+                    ti.filterMode = FilterMode.Trilinear;
+                    ti.anisoLevel = 8;
+                    ti.SaveAndReimport();
+                }
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(outPath);
+        }
+
         static Material InnerMaterial(Material heartMat)
         {
             string path = MatDir + "/Coeur_interieur.mat";

@@ -155,6 +155,12 @@ namespace BrainVR.Intro.EditorTools
             // --- Tutoriel : panneau qui suit le regard (HeadUpPanel d'Antoine), en bas à gauche du champ de vision ---
             selector.tutorial = BuildTutorial(cam); // tableaux verrouillés tant que le tutoriel n'est pas fini
 
+            // --- Musique d'ambiance calme (composée par HubAmbienceGenerator), baissée en fondu au départ ---
+            var music = new GameObject("Ambiance (musique)", typeof(AudioSource));
+            music.GetComponent<AudioSource>().clip = HubAmbienceGenerator.GetOrCreate();
+            selector.ambience = music.AddComponent<HubAmbience>();
+            selector.ambience.volume = 0.1f; // fond discret : les fondus partent de ce volume et descendent jusqu'au silence
+
             // --- Fondu (script ScreenFader d'Antoine) ---
             var fader = new GameObject("Fondu ecran").AddComponent<ScreenFader>();
             fader.fadeMaterial = AssetDatabase.LoadAssetAtPath<Material>(B.FadeMaterialPath);

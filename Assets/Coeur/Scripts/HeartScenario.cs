@@ -208,6 +208,8 @@ namespace BrainVR.Coeur
         // Fin : « Appuyez sur A pour quitter la simulation » (même bouton A que pour les textes)
         IEnumerator ReturnToHub()
         {
+            // Simulation terminée : débloque l'organe suivant dans le monde blanc
+            BrainVR.Intro.OrganProgress.MarkCompleted(SceneManager.GetActiveScene().name);
             if (string.IsNullOrEmpty(returnSceneName) || !Application.CanStreamedLevelBeLoaded(returnSceneName)) yield break;
             if (sequence != null && !string.IsNullOrEmpty(exitPrompt))
             {
